@@ -634,12 +634,33 @@ function countOpts(field, dep){
   baseRows().forEach(function(r){ if (dep && !dep(r)) return; var v = r[field]; if (v) cnt[v] = (cnt[v] || 0) + 1; });
   return Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; }).map(function(v){ return [v, v + '（' + cnt[v] + '）']; });
 }
+// 日期區間＋快捷鍵（最近到訪、最近消費共用）
+function dateFilter(group, field, label){
+  var F = field + 'From', T = field + 'To';
+  return {g:group, key:field + 'Date', label:label, custom:true,
+    on:function(){ return !!(cx[F] || cx[T]); },
+    test:function(r){ var v = r[field]; if (!v) return false; return (!cx[F] || v >= cx[F]) && (!cx[T] || v <= cx[T]); },
+    desc:function(){ return (cx[F] || '不限') + ' ~ ' + (cx[T] || '不限'); },
+    render:function(){
+      var chips = [[0,'今天'],[7,'一週內'],[30,'一個月內'],[90,'三個月內'],[365,'一年內']];
+      return '<div class="cblock"><div class="clabel">' + label + '</div><div class="drange"><span>從</span><input type="date" data-cx="' + F + '" aria-label="' + label + '起日" value="' + esc(cx[F] || '') + '"><span>到</span><input type="date" data-cx="' + T + '" aria-label="' + label + '迄日" value="' + esc(cx[T] || '') + '"></div>' +
+        '<div class="chips">' + chips.map(function(c){ return '<button type="button" class="fchip" data-f="' + field + '" data-days="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
+    }};
+}
 var FILTERS = [
   {g:'分配與撥打', key:'asg', label:'分配狀態', sup:true,
-    opts:function(){ return [['__none','未分配'],['__any','已分配']].concat(staff.map(function(s){ return [s, '給 ' + s]; })); },
+    opts:function(){
+      var c = {__none:0, __any:0}; staff.forEach(function(s){ c[s] = 0; });
+      baseRows().forEach(function(r){ var o = owner[r.id]; if (o) { c.__any++; if (o in c) c[o]++; } else c.__none++; });
+      return [['__none','未分配（' + c.__none + '）'],['__any','已分配（' + c.__any + '）']].concat(staff.map(function(s){ return [s, '給 ' + s + '（' + c[s] + '）']; }));
+    },
     test:function(r, v){ var o = owner[r.id]; return v === '__none' ? !o : v === '__any' ? !!o : o === v; }},
   {g:'分配與撥打', key:'res', label:'撥打結果',
-    opts:function(){ return [['__none','還沒撥打']].concat(RESULTS.map(function(x){ return [x.v, x.v]; })); },
+    opts:function(){
+      var c = {__none:0}; RESULTS.forEach(function(x){ c[x.v] = 0; });
+      baseRows().forEach(function(r){ var e = view === 'staff' ? myRes[r.id] : lastRes[r.id]; var cur = e && e.r ? e.r : ''; if (!cur) c.__none++; else if (cur in c) c[cur]++; });
+      return [['__none','還沒撥打（' + c.__none + '）']].concat(RESULTS.map(function(x){ return [x.v, x.v + '（' + c[x.v] + '）']; }));
+    },
     test:function(r, v){ var e = view === 'staff' ? myRes[r.id] : lastRes[r.id]; var cur = e && e.r ? e.r : ''; return v === '__none' ? !cur : cur === v; }},
   {g:'分配與撥打', key:'prot', label:'近期聯繫過',
     opts:function(){ return [['7','排除 7 天內'],['14','排除 14 天內'],['30','排除 30 天內'],['60','排除 60 天內']]; },
@@ -648,19 +669,11 @@ var FILTERS = [
   {g:'客戶關係', key:'deal', label:'成交狀態', opts:function(){ return [['未成交','未成交'],['首次成交','首次成交'],['多次成交','多次成交']]; }, test:function(r, v){ return r.deal === v; }},
   {g:'客戶關係', key:'st', label:'會員狀態', opts:function(){ return countOpts('st'); }, test:function(r, v){ return r.st === v; }},
   {g:'客戶關係', key:'vt', label:'最近到訪類型', opts:function(){ return countOpts('vt'); }, test:function(r, v){ return r.vt === v; }},
-  {g:'客戶關係', key:'lv', label:'最近到訪', opts:function(){ return agoOpts('沒有到訪紀錄'); }, test:function(r, v){ return inAgo(r.lvD, v); }},
+  dateFilter('客戶關係', 'lv', '最近到訪時間'),
   {g:'渠道', key:'ch0', label:'渠道分類', opts:function(){ return countOpts('ch0'); }, test:function(r, v){ return r.ch0 === v; }},
   {g:'渠道', key:'ch1', label:'一級渠道', dep:'ch0', opts:function(){ var p = state.ch0; return countOpts('ch1', p ? function(r){ return r.ch0 === p; } : null); }, test:function(r, v){ return r.ch1 === v; }},
   {g:'渠道', key:'ch2', label:'二級渠道', dep:'ch1', opts:function(){ var p0 = state.ch0, p1 = state.ch1; return countOpts('ch2', (p0 || p1) ? function(r){ return (!p0 || r.ch0 === p0) && (!p1 || r.ch1 === p1); } : null); }, test:function(r, v){ return r.ch2 === v; }},
-  {g:'消費', key:'lcDate', label:'最近消費時間', custom:true,
-    on:function(){ return !!(cx.lcFrom || cx.lcTo); },
-    test:function(r){ if (!r.lc) return false; return (!cx.lcFrom || r.lc >= cx.lcFrom) && (!cx.lcTo || r.lc <= cx.lcTo); },
-    desc:function(){ return (cx.lcFrom || '不限') + ' ~ ' + (cx.lcTo || '不限'); },
-    render:function(){
-      var chips = [[0,'今天'],[7,'一週內'],[30,'一個月內'],[90,'三個月內'],[365,'一年內']];
-      return '<div class="cblock"><div class="clabel">最近消費時間</div><div class="drange"><span>從</span><input type="date" data-cx="lcFrom" aria-label="最近消費起日" value="' + esc(cx.lcFrom || '') + '"><span>到</span><input type="date" data-cx="lcTo" aria-label="最近消費迄日" value="' + esc(cx.lcTo || '') + '"></div>' +
-        '<div class="chips">' + chips.map(function(c){ return '<button type="button" class="fchip" data-days="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div></div>';
-    }},
+  dateFilter('消費', 'lc', '最近消費時間'),
   {g:'消費', key:'noBuy', label:'多少天未消費', custom:true,
     on:function(){ return +cx.noBuy > 0; },
     test:function(r){ if (r.lcD == null) return !!cx.never; return r.lcD > +cx.noBuy; },
@@ -717,8 +730,8 @@ function updateFilterMarks(){
   $('fCount').textContent = n ? '（' + n + '）' : '';
   // 標示目前選中的快捷鍵
   document.querySelectorAll('#filterFields .fchip').forEach(function(b){
-    var d = +b.getAttribute('data-days'), from = new Date(today); from.setDate(from.getDate() - d);
-    b.classList.toggle('on', cx.lcFrom === slimDate(from) && cx.lcTo === TODAY_STR);
+    var d = +b.getAttribute('data-days'), f = b.getAttribute('data-f'), from = new Date(today); from.setDate(from.getDate() - d);
+    b.classList.toggle('on', cx[f + 'From'] === slimDate(from) && cx[f + 'To'] === TODAY_STR);
   });
   document.querySelectorAll('#filterFields [data-cx]').forEach(function(el){
     if (el.type === 'checkbox' || el.tagName === 'SELECT') return;
@@ -738,11 +751,11 @@ $('filterFields').addEventListener('input', function(e){
 });
 $('filterFields').addEventListener('click', function(e){
   var b = e.target.closest('.fchip'); if (!b) return;
-  var d = +b.getAttribute('data-days'), from = new Date(today); from.setDate(from.getDate() - d);
-  if (b.classList.contains('on')) { cx.lcFrom = ''; cx.lcTo = ''; }
-  else { cx.lcFrom = slimDate(from); cx.lcTo = TODAY_STR; }
-  document.querySelector('[data-cx="lcFrom"]').value = cx.lcFrom;
-  document.querySelector('[data-cx="lcTo"]').value = cx.lcTo;
+  var d = +b.getAttribute('data-days'), f = b.getAttribute('data-f'), from = new Date(today); from.setDate(from.getDate() - d);
+  if (b.classList.contains('on')) { cx[f + 'From'] = ''; cx[f + 'To'] = ''; }
+  else { cx[f + 'From'] = slimDate(from); cx[f + 'To'] = TODAY_STR; }
+  document.querySelector('[data-cx="' + f + 'From"]').value = cx[f + 'From'];
+  document.querySelector('[data-cx="' + f + 'To"]').value = cx[f + 'To'];
   onCustomChange();
 });
 $('filterFields').addEventListener('change', function(e){
@@ -973,6 +986,7 @@ function saveResult(id, patch){
       myRes[id] = {by:x[1], r:x[2], n:x[3], c:+x[4] || 0, at:x[5]};
       if (myRes[id].r) lastRes[id] = myRes[id];
       rev = '';  // 讓下一次同步一定重新讀取
+      buildFilters();  // 更新撥打結果的人數
       toast('已儲存');
       clearTimeout(pollSoon); pollSoon = setTimeout(function(){ reload({quiet:true}); }, 4000);
       var tr = document.querySelector('tr[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
