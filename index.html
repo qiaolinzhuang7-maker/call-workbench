@@ -39,7 +39,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1440px;margin:0 auto;padding:20px clamp(12px,3vw,32px) 48px}
+.wrap{max-width:1680px;margin:0 auto;padding:20px clamp(12px,3vw,32px) 48px}
 
 /* 頁首 */
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;justify-content:space-between;margin-bottom:18px}
@@ -79,7 +79,7 @@ button,select,input{font:inherit;color:inherit}
 .meStats strong{color:var(--ink);font-size:18px;margin-right:3px}
 
 /* 主要版面 */
-.work{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}
+.work{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
 .filters{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 16px 16px;position:sticky;top:calc(12px + env(safe-area-inset-top,0px));max-height:calc(100vh - 24px);overflow:auto}
 .filters summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;font-weight:700}
 .filters summary::-webkit-details-marker{display:none}
@@ -105,7 +105,7 @@ button,select,input{font:inherit;color:inherit}
 
 .tablewrap{overflow:auto;max-height:calc(100vh - 230px)}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
-th,td{padding:9px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
 th{position:sticky;top:0;background:var(--surface);font-size:12px;font-weight:500;color:var(--muted);z-index:1}
 td.num,th.num{text-align:right}
 tbody tr:hover{background:var(--bg)}
@@ -166,6 +166,17 @@ tbody tr.picked{background:var(--accent-soft)}
 .who{font-size:13px;color:var(--muted)}
 .who b{color:var(--ink);font-weight:500}
 .busy{opacity:.6;pointer-events:none}
+/* 電腦版：較長的欄位換行，讓整張表放得下 */
+td.w{white-space:normal}
+td.wName{min-width:9em;max-width:13em}
+td.wCons{max-width:7.5em}
+td.wCh{max-width:7em}
+td.wRes{min-width:7.5em;max-width:10em}
+/* 最右邊一欄固定顯示，表格再寬也看得到撥打結果 */
+#tbl th:last-child,#tbl td:last-child{position:sticky;right:0;background:var(--surface);box-shadow:-6px 0 6px -6px rgba(40,20,50,.25)}
+#tbl th:last-child{z-index:2}
+#tbl tbody tr:hover td:last-child{background:var(--bg)}
+#tbl tbody tr.picked td:last-child{background:var(--accent-soft)}
 .pickList li{padding:6px 0}
 .pickList .ck{margin:0;flex:1}
 .pickAll{display:flex;gap:4px;margin:-6px 0 10px}
@@ -889,11 +900,11 @@ function renderTable(){
     h += '<tr' + (on ? ' class="picked"' : '') + ' data-id="' + esc(r.id) + '">';
     if (sup) h += '<td><input type="checkbox" class="cb rowcb" aria-label="勾選 ' + esc(r.n) + '"' + (on ? ' checked' : '') + '></td>';
     var who = [r.g || '', r.age != null ? r.age + ' 歲' : '', (r.c || '') + (r.d || '')].filter(Boolean).join('，');
-    h += '<td><span class="nm">' + esc(r.n) + '</span><span class="sub">' + esc(r.id) + (who ? '，' + esc(who) : '') + '</span></td>';
+    h += '<td class="w wName"><span class="nm">' + esc(r.n) + '</span><span class="sub">' + esc(r.id) + (who ? '，' + esc(who) : '') + '</span></td>';
     h += '<td>' + (r.ph ? '<a class="tel" href="tel:' + esc(r.ph) + '">' + esc(r.ph) + '</a>' : '<span class="sub">沒有電話</span>') + '</td>';
-    if (sup) h += '<td>' + esc(r.s || '') + '</td>';
+    if (sup) h += '<td class="w wCons">' + esc(r.s || '') + '</td>';
     var chs = [r.ch1, r.ch2].filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join('／');
-    h += '<td>' + esc(r.ch0 || '') + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
+    h += '<td class="w wCh">' + esc(r.ch0 || '') + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
     h += '<td>' + (r.deal ? '<span class="chip' + (r.deal === '未成交' ? ' tone-muted' : ' tone-ok') + '">' + esc(r.deal) + '</span>' : '') + (r.owe ? ' <span class="chip tone-bad">欠費</span>' : '') + '</td>';
     h += '<td>' + esc(r.lv || '') + '<span class="sub">' + esc(r.vt || '') + '</span></td>';
     h += '<td>' + esc(r.lc || '') + (r.la ? '<span class="sub">' + money(r.la) + ' 元</span>' : '') + '</td>';
@@ -902,7 +913,7 @@ function renderTable(){
       var o = owner[r.id];
       h += '<td>' + (o ? '<span class="chip"><span class="dot" style="background:' + staffColor(o) + '"></span>' + esc(o) + '</span><span class="sub">' + esc(ownerAt[r.id] || '') + '</span>' : '<span class="chip none">未分配</span>') + '</td>';
       var e = lastRes[r.id];
-      h += '<td>' + resultChip(e) + (e && e.n ? '<span class="sub" title="' + esc(e.n) + '">' + esc(e.n.length > 16 ? e.n.slice(0, 16) + '…' : e.n) + '</span>' : '') + '</td>';
+      h += '<td class="w wRes">' + resultChip(e) + (e && e.n ? '<span class="sub" title="' + esc(e.n) + '">' + esc(e.n.length > 14 ? e.n.slice(0, 14) + '…' : e.n) + '</span>' : '') + '</td>';
     } else {
       var mine = myRes[r.id] || {};
       var cur = mine.r || '';
