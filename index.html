@@ -242,6 +242,25 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .t td.wCons{max-width:7em}
 .t td.wCh{min-width:5em}
 .t td.wRes{min-width:8em;max-width:11em}
+.t td.wSrc{min-width:6em;max-width:10em;white-space:normal}
+.t .vl{display:block;white-space:nowrap;color:var(--text-2)}
+.t .vl.sub{color:var(--muted)}
+.t .vl .k{color:var(--muted);font-size:12px;margin-right:6px}
+.t .vl .none{color:var(--muted)}
+.t th .sh+.sh{margin-left:12px}
+.t td.money .sub{text-align:right}
+/* 收起篩選欄 */
+.fhead-btns{display:flex;align-items:center;gap:2px}
+.btn.icon{padding:0 6px}
+.work.fhide{grid-template-columns:minmax(0,1fr)}
+.work.fhide .filters{display:none}
+#fCount2{font-family:var(--mono);font-size:12px;color:var(--accent)}
+/* 顯示欄位 */
+.colwrap{position:relative}
+.colpop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;width:232px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(36,28,27,.12);padding:12px 16px 14px}
+.colpop h4{margin:0 0 4px;font-size:13px;font-weight:500}
+.colpop .ck{margin-top:10px;color:var(--text)}
+.colpop p{margin:12px 0 0;font-size:12px;color:var(--muted)}
 .t td.wName .sub,.t td.wCh .sub,.t td.wCh .d2{white-space:nowrap}
 /* 最右邊一欄固定顯示 */
 #tbl th:last-child,#tbl td:last-child{position:sticky;right:0;background:var(--surface);box-shadow:-8px 0 8px -8px rgba(36,28,27,.18)}
@@ -278,6 +297,8 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
   .flow-side{border-left:0;border-top:1px solid var(--line)}
 }
 @media (max-width: 900px){
+  #btnHideF,#btnShowF{display:none !important}
+  .work.fhide .filters{display:block}
   .wrap{padding:16px 16px 48px}
   .work{grid-template-columns:1fr}
   .filters{position:static;max-height:none}
@@ -388,7 +409,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 
   <main class="work">
     <details class="filters" id="filterBox" open>
-      <summary><span>篩選<span id="fCount"></span></span><button class="btn quiet" id="btnReset" type="button">全部清除</button></summary>
+      <summary><span>篩選<span id="fCount"></span></span><span class="fhead-btns"><button class="btn quiet" id="btnReset" type="button">全部清除</button><button class="btn quiet icon" id="btnHideF" type="button" title="收起篩選欄" aria-label="收起篩選欄"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button></span></summary>
       <div class="searchbox"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="search" id="q" type="search" placeholder="姓名、電話或會員號" aria-label="搜尋姓名、電話或會員號"></div>
       <div id="filterFields"></div>
     </details>
@@ -396,9 +417,11 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
     <section class="results">
       <div class="toolbar">
         <div class="trow">
+          <button class="btn hidden" id="btnShowF" type="button" title="打開篩選欄"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>篩選<span id="fCount2"></span></button>
           <div class="count" id="countLine"></div>
           <button class="btn" id="btnSelAll" type="button">全選篩選結果</button>
           <button class="btn" id="btnExport" type="button">下載名單</button>
+          <div class="colwrap"><button class="btn" id="btnCols" type="button" aria-expanded="false" aria-controls="colPop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg><span id="colsLbl">欄位</span></button><div class="colpop hidden" id="colPop" role="dialog" aria-label="顯示欄位"></div></div>
           <label class="lbl" for="sortKey">排序</label>
           <select class="sel" id="sortKey">
             <option value="tot">消費總額</option>
@@ -874,6 +897,7 @@ function updateFilterMarks(){
   var n = Object.keys(state).filter(function(k){ return state[k]; }).length + ($('q').value.trim() ? 1 : 0) +
     FILTERS.filter(function(f){ return f.custom && f.on(); }).length;
   $('fCount').textContent = n ? n : '';
+  $('fCount2').textContent = n ? ' ' + n : '';
   // 標示目前選中的快捷鍵
   document.querySelectorAll('#filterFields .fchip').forEach(function(b){
     var d = +b.getAttribute('data-days'), f = b.getAttribute('data-f'), from = new Date(today); from.setDate(from.getDate() - d);
@@ -929,11 +953,61 @@ function setSort(key, dir){
 }
 $('sortKey').addEventListener('change', function(){ setSort(this.value); });
 $('sortDir').addEventListener('click', function(){ setSort(sort.key, sort.dir === 'asc' ? 'desc' : 'asc'); });
-function sortTh(key, label, cls){
+function sortBtn(key, label){
   var on = sort.key === key;
   var icon = !on ? '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>' : sort.dir === 'asc' ? '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>' : '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>';
-  return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + (on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="sh' + (on ? ' on' : '') + '" data-sort="' + key + '" title="點一下切換升冪或降冪">' + label + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button></th>';
+  return '<button type="button" class="sh' + (on ? ' on' : '') + '" data-sort="' + key + '" title="點一下切換升冪或降冪">' + label + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button>';
 }
+function sortTh(key, label, cls){
+  var on = sort.key === key;
+  return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + (on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '">' + sortBtn(key, label) + '</th>';
+}
+
+/* ---------- 顯示欄位（每個人的設定記在自己的瀏覽器） ---------- */
+// 客人和撥打結果一定顯示；其他欄位可以隱藏
+var COLS = {
+  sup: [{k:'ph', label:'電話'}, {k:'src', label:'諮詢師／渠道'}, {k:'visit', label:'最近到訪／消費'}, {k:'money', label:'消費總額／成交'}, {k:'owner', label:'分配給'}],
+  staff: [{k:'ph', label:'電話'}, {k:'src', label:'渠道'}, {k:'visit', label:'最近到訪／消費'}, {k:'money', label:'消費總額／成交'}]
+};
+var hiddenCols = {sup:{}, staff:{}};
+try { var hc = JSON.parse(localStorage.getItem('callws-cols') || 'null'); if (hc && hc.sup && hc.staff) hiddenCols = hc; } catch (e) {}
+function colOn(k){ return !hiddenCols[view][k]; }
+function renderColsBtn(){
+  var n = COLS[view].filter(function(c){ return hiddenCols[view][c.k]; }).length;
+  $('colsLbl').textContent = n ? '欄位 · 隱藏 ' + n : '欄位';
+}
+function renderColPop(){
+  $('colPop').innerHTML = '<h4>顯示欄位</h4>' + COLS[view].map(function(c){
+    return '<label class="ck"><input type="checkbox" data-col="' + c.k + '"' + (colOn(c.k) ? ' checked' : '') + '>' + esc(c.label) + '</label>';
+  }).join('') + '<p>客人和撥打結果一定會顯示。這個設定只記在你這台電腦。</p>';
+}
+function closeColPop(){ $('colPop').classList.add('hidden'); $('btnCols').setAttribute('aria-expanded', 'false'); }
+$('btnCols').addEventListener('click', function(e){
+  e.stopPropagation();
+  var open = $('colPop').classList.contains('hidden');
+  if (open) { renderColPop(); $('colPop').classList.remove('hidden'); $('btnCols').setAttribute('aria-expanded', 'true'); }
+  else closeColPop();
+});
+$('colPop').addEventListener('click', function(e){ e.stopPropagation(); });
+$('colPop').addEventListener('change', function(e){
+  var k = e.target.getAttribute('data-col'); if (!k) return;
+  if (e.target.checked) delete hiddenCols[view][k]; else hiddenCols[view][k] = 1;
+  try { localStorage.setItem('callws-cols', JSON.stringify(hiddenCols)); } catch (x) {}
+  renderColsBtn(); renderTable();
+});
+document.addEventListener('click', closeColPop);
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeColPop(); });
+
+/* ---------- 收起／打開篩選欄（記在自己的瀏覽器） ---------- */
+var fHide = false;
+try { fHide = localStorage.getItem('callws-fhide') === '1'; } catch (e) {}
+function applyFHide(){
+  document.querySelector('.work').classList.toggle('fhide', fHide);
+  $('btnShowF').classList.toggle('hidden', !fHide);
+  try { localStorage.setItem('callws-fhide', fHide ? '1' : '0'); } catch (e) {}
+}
+$('btnHideF').addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); fHide = true; applyFHide(); $('btnShowF').focus(); });
+$('btnShowF').addEventListener('click', function(){ fHide = false; applyFHide(); $('filterBox').open = true; });
 $('tbl').addEventListener('click', function(e){
   var b = e.target.closest('[data-sort]'); if (!b) return;
   var key = b.getAttribute('data-sort');
@@ -1053,8 +1127,12 @@ function renderTable(){
     var allOn = list.every(function(r){ return selected.has(r.id); });
     h += '<th><input type="checkbox" class="cb" id="cbPage" aria-label="勾選本頁"' + (allOn ? ' checked' : '') + '></th>';
   }
-  h += sortTh('id', '客人') + '<th>電話</th>' + (sup ? sortTh('s', '諮詢師') : '') + '<th>渠道</th><th>成交</th>' + sortTh('lv', '最近到訪') + sortTh('lc', '最近消費') + sortTh('tot', '消費總額', 'r');
-  h += sup ? '<th>分配給</th><th>撥打結果</th>' : '<th>撥打結果</th><th>備註</th>';
+  var cPh = colOn('ph'), cSrc = colOn('src'), cVisit = colOn('visit'), cMoney = colOn('money'), cOwner = sup && colOn('owner');
+  h += sortTh('id', '客人') + (cPh ? '<th>電話</th>' : '') +
+    (cSrc ? (sup ? '<th aria-sort="' + (sort.key === 's' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '">' + sortBtn('s', '諮詢師') + '<span style="margin-left:4px">／渠道</span></th>' : '<th>渠道</th>') : '') +
+    (cVisit ? '<th aria-sort="' + (sort.key === 'lv' || sort.key === 'lc' ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '">' + sortBtn('lv', '最近到訪') + sortBtn('lc', '消費') + '</th>' : '') +
+    (cMoney ? sortTh('tot', '消費總額', 'r') : '');
+  h += sup ? (cOwner ? '<th>分配給</th>' : '') + '<th>撥打結果</th>' : '<th>撥打結果</th><th>備註</th>';
   h += '</tr></thead><tbody>';
   list.forEach(function(r){
     var on = selected.has(r.id);
@@ -1062,17 +1140,20 @@ function renderTable(){
     if (sup) h += '<td><input type="checkbox" class="cb rowcb" aria-label="勾選 ' + esc(r.n) + '"' + (on ? ' checked' : '') + '></td>';
     var who = [r.g || '', r.age != null ? r.age + ' 歲' : '', r.c || ''].filter(Boolean).join(' · ');
     h += '<td class="w wName"><span class="nm">' + esc(r.n) + '</span><span class="sub"><span class="mono">' + esc(r.id) + '</span>' + (who ? ' · ' + esc(who) : '') + '</span></td>';
-    h += '<td>' + (r.ph ? '<a class="tel" href="tel:' + esc(r.ph) + '">' + esc(fmtPhone(r.ph)) + '</a>' : '<span class="st none">沒有電話</span>') + '</td>';
-    if (sup) h += '<td class="w wCons d2">' + esc(r.s || '') + '</td>';
-    var chs = [r.ch1, r.ch2].filter(function(x, i, a){ return x && a.indexOf(x) === i && x !== r.ch0; }).join(' · ');
-    h += '<td class="w wCh"><span class="d2">' + esc(r.ch0 || '') + '</span>' + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
-    h += '<td><span class="d2">' + esc(r.deal || '') + '</span>' + (r.owe ? '<span class="owe">欠費</span>' : '') + '</td>';
-    h += '<td>' + (r.lv ? '<span class="mono d2">' + esc(r.lv) + '</span>' : '<span class="st none">沒有紀錄</span>') + (r.vt ? '<span class="sub">' + esc(r.vt) + '</span>' : '') + '</td>';
-    h += '<td>' + (r.lc ? '<span class="mono d2">' + esc(r.lc) + '</span>' + (r.la ? '<span class="sub"><span class="mono">' + money(r.la) + '</span> 元</span>' : '') : '<span class="st none">沒有消費紀錄</span>') + '</td>';
-    h += '<td class="r mono">' + money(r.tot) + '</td>';
+    if (cPh) h += '<td>' + (r.ph ? '<a class="tel" href="tel:' + esc(r.ph) + '">' + esc(fmtPhone(r.ph)) + '</a>' : '<span class="st none">沒有電話</span>') + '</td>';
+    if (cSrc) {
+      var chs = [r.ch0, r.ch1, r.ch2].filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join(' · ');
+      if (sup) h += '<td class="wSrc">' + (r.s ? '<span class="d2">' + esc(r.s) + '</span>' : '<span class="st none">沒有諮詢師</span>') + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
+      else h += '<td class="wSrc"><span class="d2">' + esc(chs) + '</span></td>';
+    }
+    if (cVisit) {
+      h += '<td><span class="vl"><span class="k">到訪</span>' + (r.lv ? '<span class="mono">' + esc(r.lv) + '</span>' + (r.vt ? ' · ' + esc(r.vt) : '') : '<span class="none">沒有紀錄</span>') + '</span>' +
+        '<span class="vl sub"><span class="k">消費</span>' + (r.lc ? '<span class="mono">' + esc(r.lc) + '</span>' + (r.la ? ' · <span class="mono">' + money(r.la) + '</span> 元' : '') : '<span class="none">沒有紀錄</span>') + '</span></td>';
+    }
+    if (cMoney) h += '<td class="r money"><span class="mono">' + money(r.tot) + '</span><span class="sub">' + esc(r.deal || '') + (r.owe ? '<span class="owe">欠費</span>' : '') + '</span></td>';
     if (sup) {
       var o = owner[r.id];
-      h += '<td>' + (o ? '<span>' + esc(o) + '</span><span class="sub mono" title="' + esc(ownerAt[r.id] || '') + ' 分配">' + esc(shortDate(ownerAt[r.id])) + '</span>' : '<span class="st none">未分配</span>') + '</td>';
+      if (cOwner) h += '<td>' + (o ? '<span>' + esc(o) + '</span><span class="sub mono" title="' + esc(ownerAt[r.id] || '') + ' 分配">' + esc(shortDate(ownerAt[r.id])) + '</span>' : '<span class="st none">未分配</span>') + '</td>';
       var e = lastRes[r.id];
       h += '<td class="w wRes">' + resultChip(e) + (e && e.n ? '<span class="sub clip" title="' + esc(e.n) + '">' + esc(e.n) + '</span>' : '') + '</td>';
     } else {
@@ -1399,6 +1480,7 @@ function startApp(){
   $('btnLogout').textContent = isSup ? '登出' : '回首頁';
   $('lanesNote').textContent = isSup ? '每位客人只會出現在一位業務的名單裡' : '你只會看到分配給你的客人';
   state = {}; $('q').value = ''; selected.clear(); page = 0;
+  closeColPop(); renderColsBtn(); applyFHide();
   buildFilters(); applyFilters(); renderAll();
   reload().then(startPolling);
 }
