@@ -6,217 +6,320 @@
 <title>喬琳醫美 Call 客工作台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
+/* 介面依 unslop（Damir Sokolovsky, CC BY 4.0）的方法整理：低飽和灰玫瑰主色、帶色調的中性底色 */
 :root{
-  --bg:#F5F4F7; --surface:#FFFFFF; --panel:#EDEAF1; --line:#DAD4E1; --ink:#29232F; --muted:#6C6475;
-  --accent:#5B376B; --accent-ink:#FFFFFF; --accent-soft:#EFE6F3;
-  --ok:#2C7A69; --ok-soft:#E2F2EE; --warn:#9A620F; --warn-soft:#FBEFD9; --bad:#A9443D; --bad-soft:#F8E4E2;
-  --pool:#CFC8D6; --focus:#3D6FD1;
-  color-scheme: light;
-  box-sizing:border-box;
+  --bg:#f8f5f3; --surface:#fffdfc; --raised:#f3edeb; --line:rgba(64,40,38,.09); --line-strong:rgba(64,40,38,.16);
+  --text:#241c1b; --text-2:#5d5150; --muted:#7e7270;
+  --accent:#8a5a5c; --accent-ink:#ffffff; --accent-wash:rgba(138,90,92,.08); --accent-line:rgba(138,90,92,.45);
+  --called:#c6a5a4; --waiting:#ece1df; --warn:#ad7e3c; --neg:#b04e48; --focus:#8a5a5c;
+  --mono:"IBM Plex Mono",ui-monospace,monospace; --ease:cubic-bezier(.22,1,.36,1);
+  color-scheme:light;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#17141B; --surface:#211D26; --panel:#2A2530; --line:#3A3342; --ink:#EEE9F3; --muted:#A79DB1;
-    --accent:#CBA6DA; --accent-ink:#1D1622; --accent-soft:#3A2D42;
-    --ok:#73C7B2; --ok-soft:#1F3632; --warn:#E3AD5C; --warn-soft:#3A2E1C; --bad:#EC8E86; --bad-soft:#3D2323;
-    --pool:#4A4254; --focus:#8FB1F2;
-    color-scheme: dark;
+    --bg:#171314; --surface:#1d1819; --raised:#282223; --line:rgba(240,226,224,.08); --line-strong:rgba(240,226,224,.15);
+    --text:#efe7e5; --text-2:#b0a3a1; --muted:#8f8381;
+    --accent:#d4a9a9; --accent-ink:#241819; --accent-wash:rgba(212,169,169,.09); --accent-line:rgba(212,169,169,.5);
+    --called:#7f6566; --waiting:#3a3132; --warn:#d9a95e; --neg:#e07a72; --focus:#d4a9a9;
+    color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#17141B; --surface:#211D26; --panel:#2A2530; --line:#3A3342; --ink:#EEE9F3; --muted:#A79DB1;
-  --accent:#CBA6DA; --accent-ink:#1D1622; --accent-soft:#3A2D42;
-  --ok:#73C7B2; --ok-soft:#1F3632; --warn:#E3AD5C; --warn-soft:#3A2E1C; --bad:#EC8E86; --bad-soft:#3D2323;
-  --pool:#4A4254; --focus:#8FB1F2;
-  color-scheme: dark;
+  --bg:#171314; --surface:#1d1819; --raised:#282223; --line:rgba(240,226,224,.08); --line-strong:rgba(240,226,224,.15);
+  --text:#efe7e5; --text-2:#b0a3a1; --muted:#8f8381;
+  --accent:#d4a9a9; --accent-ink:#241819; --accent-wash:rgba(212,169,169,.09); --accent-line:rgba(212,169,169,.5);
+  --called:#7f6566; --waiting:#3a3132; --warn:#d9a95e; --neg:#e07a72; --focus:#d4a9a9;
+  color-scheme:dark;
 }
-*,*::before,*::after{box-sizing:inherit}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/20px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1680px;margin:0 auto;padding:20px clamp(12px,3vw,32px) 48px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.hidden{display:none !important}
+.wrap{max-width:1600px;margin:0 auto;padding:24px 32px 64px}
 
 /* 頁首 */
-.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;justify-content:space-between;margin-bottom:18px}
-.brand h1{margin:0;font-size:28px;line-height:1.2;font-weight:700;letter-spacing:.02em}
-.brand p{margin:4px 0 0;color:var(--muted);font-size:13px}
-.topRight{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.seg{display:inline-flex;background:var(--panel);border-radius:999px;padding:3px}
-.seg button{border:0;background:transparent;padding:6px 14px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:500}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(40,20,50,.12)}
-.btn{border:1px solid var(--line);background:var(--surface);padding:7px 14px;border-radius:8px;cursor:pointer;font-weight:500;white-space:nowrap}
-.btn:hover:not(:disabled){border-color:var(--muted)}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;padding-bottom:24px}
+.brand .co{font-size:13px;color:var(--muted);margin-bottom:4px}
+.brand h1{margin:0;font-size:28px;line-height:32px;font-weight:500}
+.brand p{margin:8px 0 0;font-size:12px;line-height:16px;color:var(--muted)}
+.topRight{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;padding:2px;border-radius:10px;background:var(--raised);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:8px;color:var(--text-2);cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 1px var(--line)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap;transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+.btn svg.i{color:var(--muted)}
+.btn:hover:not(:disabled){background:var(--raised)}
+.btn:active:not(:disabled){transform:scale(.98)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.btn.quiet{border-color:transparent;background:transparent;color:var(--muted);padding:7px 8px}
-.btn.danger{color:var(--bad)}
+.btn.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--text-2);padding:0 8px}
+.btn.quiet:hover:not(:disabled){background:var(--raised);color:var(--text)}
+.btn.danger{color:var(--neg)}
+select.sel{height:32px;min-width:0;border-radius:8px;border:1px solid var(--line);background-color:var(--raised);padding:0 28px 0 10px;font-size:13px;color:var(--text);appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237e7270' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;transition:border-color .15s var(--ease)}
+select.sel:hover{border-color:var(--line-strong)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px}
 
-/* 分流條：每位客人只會在一條線上 */
-.lanes{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 14px;margin-bottom:18px}
-.lanesHead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.lanesHead h2{margin:0;font-size:15px;font-weight:700}
-.lanesHead span{color:var(--muted);font-size:13px}
-.bar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--pool)}
-.bar i{display:block;height:100%;min-width:2px;transition:flex-basis .4s ease}
-.bar i+i{box-shadow:inset 2px 0 0 var(--surface)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:13px}
-.legend div{display:flex;align-items:center;gap:7px}
-.legend b{font-weight:500}
-.legend small{color:var(--muted);font-size:12px}
-.dot{width:10px;height:10px;border-radius:3px;flex:none}
-@media (prefers-reduced-motion: reduce){.bar i{transition:none}}
+/* 名單分流 */
+.flow{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);margin-bottom:24px}
+.flow-main{padding:20px 24px 24px;min-width:0}
+.flow-side{padding:20px 24px 16px;border-left:1px solid var(--line)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px}
+.ph h2{margin:0;font-size:14px;font-weight:500}
+.ph span{font-size:12px;color:var(--muted)}
+.figs{display:flex;gap:40px;flex-wrap:wrap;margin-bottom:20px}
+.fig .l{font-size:13px;color:var(--text-2)}
+.fig .v{font-family:var(--mono);font-size:28px;line-height:32px;font-weight:500;margin-top:4px}
+.fig .v small{font-family:"Noto Sans TC",sans-serif;font-size:13px;font-weight:400;color:var(--muted);margin-left:4px}
+.fig .s{font-size:12px;color:var(--muted);margin-top:4px}
+.fig.key .v{color:var(--accent)}
+.bar{display:flex;gap:2px;height:28px}
+.bar .bs{display:flex;gap:1px;border-radius:6px;overflow:hidden;min-width:4px}
+.bar .bs i{display:block;height:100%}
+.bar .pool{flex:1;border-radius:6px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line)}
+.bar-labels{position:relative;height:20px;margin-top:8px;font-size:12px;color:var(--muted)}
+.bar-labels>span{position:absolute;top:0;white-space:nowrap}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--text-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+.rank{width:100%;border-collapse:collapse;font-size:13px}
+.rank th{font-size:12px;font-weight:400;color:var(--muted);text-align:left;padding:0 0 8px}
+.rank td{height:36px;border-top:1px solid var(--line);padding:0}
+.rank .r{text-align:right}
+.rank .cellbar{width:40%;padding:0 12px}
+.rank .bk{color:var(--accent)}
+.rank .zero{color:var(--muted)}
+.rank .hint{color:var(--muted);font-size:13px;padding:8px 0}
+.prog{height:4px;border-radius:2px;background:var(--waiting);overflow:hidden;width:100%}
+.prog i{display:block;height:100%;background:var(--called)}
 
 /* 業務身分列 */
-.meBar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;background:var(--accent-soft);border-radius:12px;padding:12px 16px;margin-bottom:18px}
-.meBar label{font-weight:700}
-.meBar select{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);min-width:180px}
-.meStats{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
-.meStats strong{color:var(--ink);font-size:18px;margin-right:3px}
+.meBar{display:flex;align-items:center;gap:16px 32px;flex-wrap:wrap;padding:16px 20px;margin-bottom:24px}
+.meBar .who{display:flex;align-items:center;gap:8px}
+.meBar label{font-size:13px;color:var(--text-2)}
+.meBar select.sel{width:160px}
+.meStats{display:flex;gap:32px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.meStats b{display:block;font-family:var(--mono);font-size:20px;line-height:24px;font-weight:500;color:var(--text)}
+.meStats .key b{color:var(--accent)}
 
 /* 主要版面 */
-.work{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
-.filters{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px 16px 16px;position:sticky;top:calc(12px + env(safe-area-inset-top,0px));max-height:calc(100vh - 24px);overflow:auto}
-.filters summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;font-weight:700}
+.work{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;align-items:start}
+.filters{padding:16px;position:sticky;top:calc(16px + env(safe-area-inset-top,0px));max-height:calc(100vh - 32px);overflow:auto}
+.filters summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:14px;font-weight:500}
 .filters summary::-webkit-details-marker{display:none}
-.filters summary .btn{font-weight:400;font-size:13px}
-.search{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-bottom:6px}
-.fgroup{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
-.fgroup h3{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--muted)}
-.field{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px;margin:6px 0}
-.field label{font-size:13px}
-.field select{width:100%;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px;min-width:0}
-.field select.on{border-color:var(--accent);background:var(--accent-soft);font-weight:500}
+#fCount{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--accent);margin-left:8px}
+.searchbox{position:relative}
+.searchbox svg.i{position:absolute;left:10px;top:8px;color:var(--muted);pointer-events:none}
+.search{width:100%;height:32px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);padding:0 10px 0 32px;font-size:13px}
+.search::placeholder{color:var(--muted)}
+.fgroup{margin-top:24px}
+.fgroup h3{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.field{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;gap:8px;margin-top:4px}
+.field label{font-size:13px;color:var(--text-2)}
+.field select{width:100%;height:32px;min-width:0;border-radius:8px;border:1px solid var(--line);background-color:var(--raised);padding:0 28px 0 10px;font-size:13px;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237e7270' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;transition:border-color .15s var(--ease)}
+.field select:hover,.cin:hover{border-color:var(--line-strong)}
+.field select.on,.cin.on{border-color:var(--accent-line);background-color:var(--accent-wash)}
+.cfield{margin-top:12px}
+.clabel{font-size:13px;color:var(--text-2);margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.clabel button{border:0;background:none;color:var(--muted);font-size:12px;cursor:pointer;padding:0}
+.clabel button:hover{color:var(--text)}
+.cin{width:100%;min-width:0;height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background-color:var(--raised);font-size:13px;transition:border-color .15s var(--ease)}
+select.cin{appearance:none;-webkit-appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237e7270' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);gap:4px;align-items:center}
+.crow>span,.crow3>span{text-align:center;color:var(--muted);font-size:12px}
+.crow .cin{padding:0 6px;font-size:12px;font-family:var(--mono)}
+.crow3{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);gap:4px;align-items:center;margin-top:4px}
+.crow3.one{grid-template-columns:minmax(0,1fr)}
+.crow3 .cin{font-family:var(--mono)}
+.cmode{width:auto;min-width:112px}
+.quick{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.quick button{height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);font-size:12px;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+.quick button:hover{background:var(--raised)}
+.quick button.on{border-color:var(--accent-line);background:var(--accent-wash);color:var(--accent)}
+.cday{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.cday .cin{width:72px;font-family:var(--mono)}
+.ccheck{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--text-2);cursor:pointer}
+.ccheck input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 
-.results{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
-.toolbar{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:12px}
-.trow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-.count{font-size:14px;margin-right:auto}
-.count strong{font-size:20px;margin:0 2px}
-.count .sel{color:var(--accent);font-weight:700}
-.actions{background:var(--panel);border-radius:10px;padding:10px 12px}
-.actions .lbl{font-size:13px;color:var(--muted)}
-.actions select,.trow select{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
-.sep{width:1px;align-self:stretch;background:var(--line)}
-
-.tablewrap{overflow:auto;max-height:calc(100vh - 230px)}
-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
-th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
-th{position:sticky;top:0;background:var(--surface);font-size:12px;font-weight:500;color:var(--muted);z-index:1}
-td.num,th.num{text-align:right}
-tbody tr:hover{background:var(--bg)}
-tbody tr.picked{background:var(--accent-soft)}
-.cb{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
-.nm{font-weight:500}
-.sub{display:block;font-size:12px;color:var(--muted)}
-.tel{color:inherit;text-decoration:none;border-bottom:1px dashed var(--muted)}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font-size:12px;background:var(--panel);color:var(--ink)}
-.chip.none{background:transparent;color:var(--muted);padding-left:0}
-.tone-ok{background:var(--ok-soft);color:var(--ok)}
-.tone-warn{background:var(--warn-soft);color:var(--warn)}
-.tone-bad{background:var(--bad-soft);color:var(--bad)}
-.tone-accent{background:var(--accent-soft);color:var(--accent)}
-.tone-muted{background:var(--panel);color:var(--muted)}
-.rsel{padding:5px 6px;border-radius:7px;border:1px solid var(--line);background:var(--bg);font-size:13px}
-.note{width:220px;padding:5px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);font-size:13px}
-.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;font-size:13px;color:var(--muted);flex-wrap:wrap}
-.empty{padding:56px 24px;text-align:center;color:var(--muted);max-width:520px;margin:0 auto}
-.empty strong{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+/* 名單 */
+.results{min-width:0;overflow:hidden}
+.toolbar{padding:16px 20px}
+.trow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.count{font-size:13px;color:var(--text-2);margin-right:auto}
+.count strong{font-family:var(--mono);font-size:20px;line-height:24px;font-weight:500;color:var(--text);margin:0 4px}
+.lbl{font-size:13px;color:var(--muted);margin-left:4px}
+.selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 12px 12px;padding:8px 8px 8px 12px;border-radius:10px;background:var(--raised);border:1px solid var(--line)}
+.selbar .n{font-size:13px;margin-right:8px}
+.selbar .n b{font-family:var(--mono);font-weight:500;color:var(--accent)}
+.selbar .sep{width:1px;height:20px;background:var(--line-strong);margin:0 4px}
+.selbar select.sel{background-color:var(--surface)}
+.selbar .push{margin-left:auto}
+.tablewrap{overflow:auto;max-height:calc(100vh - 160px);border-top:1px solid var(--line)}
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.t th{position:sticky;top:0;z-index:1;height:36px;padding:0 10px;text-align:left;font-size:12px;font-weight:400;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--line);white-space:nowrap}
+.t td{height:56px;padding:0 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+.t th:first-child,.t td:first-child{padding-left:20px}
+.t tbody tr:last-child td{border-bottom:0}
+.t .r{text-align:right}
+.t tbody tr{transition:background-color .15s var(--ease)}
+.t tbody tr:hover{background:var(--bg)}
+.t tbody tr.picked{background:var(--accent-wash)}
+.sh{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer}
+.t th.r .sh{flex-direction:row-reverse}
+.sh:hover{color:var(--text)}
+.sh svg.i{width:14px;height:14px;opacity:.45}
+.sh.on{color:var(--accent)}
+.sh.on svg.i{opacity:1}
+.cb{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.nm{font-size:14px;color:var(--text)}
+.sub{display:block;font-size:12px;line-height:16px;color:var(--muted);margin-top:2px}
+.sub.clip{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.tel{color:var(--text);text-decoration:none;font-family:var(--mono)}
+.tel:hover{text-decoration:underline;text-underline-offset:3px}
+.d2{color:var(--text-2)}
+.st{display:inline-flex;align-items:center;gap:8px;color:var(--text)}
+.st.none{color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--muted)}
+.dot.bk{background:var(--accent)}
+.dot.mid{background:var(--called)}
+.dot.warn{background:var(--warn)}
+.dot.neg{background:var(--neg)}
+.owe{color:var(--neg);font-size:12px;margin-left:8px}
+.rsel{width:140px;height:28px}
+.note{width:180px;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);font-size:13px}
+.note::placeholder{color:var(--muted)}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.pager:empty{display:none}
+.pager .pg{display:flex;gap:4px}
+.empty{padding:64px 24px;text-align:center;color:var(--text-2);max-width:520px;margin:0 auto;font-size:13px}
+.empty strong{display:block;color:var(--text);font-size:16px;font-weight:500;margin-bottom:8px}
 
 /* 對話框與提示 */
-.scrim{position:fixed;inset:0;background:rgba(20,10,25,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.scrim{position:fixed;inset:0;background:rgba(24,16,16,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
 .scrim.show{display:flex}
-.dlg{background:var(--surface);border-radius:14px;max-width:520px;width:100%;padding:22px;max-height:85vh;overflow:auto;box-shadow:0 20px 50px rgba(20,10,30,.3)}
-.dlg h3{margin:0 0 8px;font-size:18px}
-.dlg p{margin:0 0 10px;color:var(--muted)}
-.dlgBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:18px}
-.staffList{list-style:none;padding:0;margin:8px 0 14px}
-.staffList li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
-.staffList li span.c{margin-left:auto;color:var(--muted);font-size:13px}
+.dlg{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;padding:24px;max-height:85vh;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.dlg h3{margin:0 0 8px;font-size:18px;line-height:24px;font-weight:500}
+.dlg p{margin:0 0 8px;color:var(--text-2);font-size:13px}
+.dlgBtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:20px}
+.staffList{list-style:none;padding:0;margin:12px 0 16px}
+.staffList li{display:flex;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--line)}
+.staffList li span.c{margin-left:auto;color:var(--muted);font-size:12px;font-family:var(--mono)}
 .addRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.addRow input,.addRow select{flex:1;min-width:140px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+.addRow input,.addRow select{flex:1;min-width:140px;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13px;z-index:60;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
 .toast.show{opacity:1}
-.hidden{display:none !important}
-.rules{font-size:13px;color:var(--muted);margin:10px 0 0;padding-left:18px}
-.rules li{margin:2px 0}
+.rules{font-size:13px;color:var(--text-2);margin:8px 0 0;padding-left:20px}
 
-@media (max-width: 900px){
-  .work{grid-template-columns:1fr}
-  .filters{position:static;max-height:none}
-  .tablewrap{max-height:none}
-  .brand h1{font-size:23px}
-}
-/* 登入畫面與其他獨立網站用的樣式 */
-.landing{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start}
-.loginCard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 20px;width:100%}
-.loginCard h2{margin:0 0 4px;font-size:18px;line-height:1.3}
+
+/* 登入畫面 */
+.landing{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;align-items:start}
+.loginCard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;width:100%}
+.loginCard h2{margin:0 0 4px;font-size:16px;line-height:24px;font-weight:500}
+.loginCard p{margin:0 0 16px;color:var(--text-2);font-size:13px}
+.loginCard label{display:block;font-size:13px;color:var(--text-2);margin:12px 0 4px}
+.loginCard input{width:100%;height:44px;padding:0 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-size:16px}
+.loginCard .btn{width:100%;height:44px;justify-content:center;margin-top:20px;font-size:15px}
 .nameBtns{display:flex;flex-wrap:wrap;gap:8px}
-.loginCard .nameBtns .btn{font-size:16px;padding:10px 18px;width:auto;margin-top:0}
-.nameBtns .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.loginCard p{margin:0 0 18px;color:var(--muted);font-size:13px}
-.loginCard label{display:block;font-size:13px;font-weight:500;margin:12px 0 4px}
-.loginCard input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:16px}
-.loginCard .btn{width:100%;margin-top:20px;padding:10px;font-size:16px}
-.loginErr{color:var(--bad);font-size:13px;min-height:20px;margin-top:10px}
-.who{font-size:13px;color:var(--muted)}
-.who b{color:var(--ink);font-weight:500}
+.loginCard .nameBtns .btn{width:auto;margin-top:0;height:40px;padding:0 16px}
+.nameBtns .btn[aria-pressed="true"]{border-color:var(--accent-line);background:var(--accent-wash);color:var(--accent)}
+.loginErr{color:var(--neg);font-size:13px;min-height:20px;margin-top:8px}
+.who{font-size:13px;color:var(--muted);margin-right:4px}
+.who b{color:var(--text);font-weight:500}
 .busy{opacity:.6;pointer-events:none}
-/* 電腦版：較長的欄位換行，讓整張表放得下 */
-td.w{white-space:normal}
-td.wName{min-width:9em;max-width:13em}
-td.wCons{max-width:7.5em}
-td.wCh{max-width:7em}
-td.wRes{min-width:7.5em;max-width:10em}
-/* 最右邊一欄固定顯示，表格再寬也看得到撥打結果 */
-#tbl th:last-child,#tbl td:last-child{position:sticky;right:0;background:var(--surface);box-shadow:-6px 0 6px -6px rgba(40,20,50,.25)}
+.rank .me{color:var(--accent)}
+
+/* 較長的欄位換行，讓整張表放得下 */
+.t td.w{white-space:normal}
+.t td.wName{min-width:9em}
+.t td.wCons{max-width:7em}
+.t td.wCh{min-width:5em}
+.t td.wRes{min-width:8em;max-width:11em}
+.t td.wName .sub,.t td.wCh .sub,.t td.wCh .d2{white-space:nowrap}
+/* 最右邊一欄固定顯示 */
+#tbl th:last-child,#tbl td:last-child{position:sticky;right:0;background:var(--surface);box-shadow:-8px 0 8px -8px rgba(36,28,27,.18)}
 #tbl th:last-child{z-index:2}
 #tbl tbody tr:hover td:last-child{background:var(--bg)}
-#tbl tbody tr.picked td:last-child{background:var(--accent-soft)}
-.pickList li{padding:6px 0}
+#tbl tbody tr.picked td:last-child{background:linear-gradient(var(--accent-wash),var(--accent-wash)),var(--surface)}
+
+/* 平均分配對話框 */
+.pickList li{min-height:40px}
 .pickList .ck{margin:0;flex:1}
-.pickAll{display:flex;gap:4px;margin:-6px 0 10px}
-.thBtn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.thBtn:hover{color:var(--ink)}
-th.sorted .thBtn{color:var(--accent);font-weight:700}
-.thBtn .arr{font-size:10px;opacity:.55}
-th.sorted .thBtn .arr{opacity:1}
-.cblock{margin:10px 0 12px}
-.clabel{font-size:13px;margin-bottom:6px}
-.drow{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
-.drow input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13px;color:var(--ink)}
+.pickAll{display:flex;gap:4px;margin:-8px 0 12px}
+
+/* 自訂篩選：日期區間、天數、金額 */
+.cblock{margin-top:12px}
+.drange{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px;font-size:12px;color:var(--muted)}
+.drange input,.drow input,.cblock select{width:100%;min-width:0;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background-color:var(--raised);font-size:13px;color:var(--text);transition:border-color .15s var(--ease)}
+.drange input{font-family:var(--mono);font-size:12px}
+.drange input:hover,.drow input:hover,.cblock select:hover{border-color:var(--line-strong)}
+.drange input.on,.drow input.on,.cblock select.on{border-color:var(--accent-line);background-color:var(--accent-wash)}
+.cblock select{appearance:none;-webkit-appearance:none;padding-right:28px;margin-bottom:4px;width:auto;min-width:112px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237e7270' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+.drow{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.drow input{flex:1;font-family:var(--mono)}
 .drow input[type=number]{max-width:110px}
-.drow input.on,.cblock select.on{border-color:var(--accent);background:var(--accent-soft)}
-.cblock select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13px;margin-bottom:6px}
-.drange{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 8px;font-size:13px;color:var(--muted)}
-.drange input{width:100%;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:14px;color:var(--ink)}
-.drange input.on{border-color:var(--accent);background:var(--accent-soft)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.fchip{border:1px solid var(--line);background:var(--surface);color:var(--accent);border-radius:999px;padding:3px 11px;font-size:12px;cursor:pointer}
-.fchip:hover{border-color:var(--accent)}
-.fchip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.ck{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:8px;cursor:pointer}
-.ck input{width:16px;height:16px;accent-color:var(--accent)}
-.filters,.filters *{box-sizing:border-box}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.fchip{height:24px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--text-2);font-size:12px;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
+.fchip:hover{background:var(--raised)}
+.fchip.on{border-color:var(--accent-line);background:var(--accent-wash);color:var(--accent)}
+.ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);margin-top:8px;cursor:pointer}
+.ck input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 .filters{overflow-x:hidden}
-@media (max-width: 600px){
-  .note{width:160px}
-  .actions .sep{display:none}
-  .topRight .btn{padding:6px 10px}
+
+@media (max-width: 1100px){
+  .flow{grid-template-columns:1fr}
+  .flow-side{border-left:0;border-top:1px solid var(--line)}
 }
+@media (max-width: 900px){
+  .wrap{padding:16px 16px 48px}
+  .work{grid-template-columns:1fr}
+  .filters{position:static;max-height:none}
+  .filters summary{margin-bottom:0}
+  .filters[open] summary{margin-bottom:12px}
+  .tablewrap{max-height:none}
+  .brand h1{font-size:24px;line-height:28px}
+  .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .fig .v{font-size:22px;line-height:28px}
+  .fig .v small{margin-left:2px}
+  .bar-labels>span.sl{display:none}
+  .flow-main,.flow-side{padding:16px}
+  .selbar .push{margin-left:0}
+}
+@media (max-width: 600px){
+  .note{width:140px}
+  .selbar .sep{display:none}
+  .topRight .btn{padding:0 10px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
 </style>
 </head>
 <body>
 <div class="wrap hidden" id="loginView">
-  <header class="top"><div class="brand"><h1>喬琳醫美 Call 客工作台</h1><p id="pubInfo">正在讀取…</p></div></header>
-  <section class="lanes" aria-label="名單分流">
-    <div class="lanesHead"><h2>名單分流</h2><span>每位客人只會出現在一位業務的名單裡</span></div>
-    <div class="bar" id="pubBar"></div>
-    <div class="legend" id="pubLegend"></div>
+  <header class="top"><div class="brand"><div class="co">喬琳醫美</div><h1>Call 客工作台</h1><p id="pubInfo">正在讀取…</p></div></header>
+  <section class="panel flow" aria-label="名單分流">
+    <div class="flow-main">
+      <div class="ph"><h2>名單分流</h2><span>每位客人只會在一位業務的名單裡</span></div>
+      <div class="figs" id="pubFigs"></div>
+      <div class="bar" id="pubBar"></div>
+      <div class="bar-labels" id="pubLabels"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--accent)"></i>已約診</span>
+        <span><i class="sw" style="background:var(--called)"></i>已撥打</span>
+        <span><i class="sw" style="background:var(--waiting)"></i>待撥</span>
+        <span><i class="sw" style="background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong)"></i>未分配</span>
+      </div>
+    </div>
+    <div class="flow-side">
+      <div class="ph"><h2>業務進度</h2><span>依名單人數</span></div>
+      <table class="rank"><thead><tr><th>業務</th><th></th><th class="r">已撥／名單</th><th class="r">約診</th></tr></thead><tbody id="pubRank"></tbody></table>
+    </div>
   </section>
   <div class="landing">
     <section class="loginCard">
@@ -246,33 +349,47 @@ th.sorted .thBtn .arr{opacity:1}
 <div class="wrap hidden" id="appView">
   <header class="top">
     <div class="brand">
-      <h1>喬琳醫美 Call 客工作台</h1>
+      <div class="co">喬琳醫美</div>
+      <h1>Call 客工作台</h1>
       <p id="dataInfo">正在讀取名單…</p>
     </div>
     <div class="topRight">
       <span class="who" id="whoAmI"></span>
-      <button class="btn hidden" id="btnStaff" type="button">業務名單</button>
-      <button class="btn hidden" id="btnImport" type="button">匯入客戶報表</button>
+      <button class="btn hidden" id="btnStaff" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>業務名單</button>
+      <button class="btn hidden" id="btnImport" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>匯入客戶報表</button>
       <button class="btn quiet" id="btnRefresh" type="button" title="重新整理名單">重新整理</button>
       <button class="btn quiet" id="btnLogout" type="button">登出</button>
       <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple hidden>
     </div>
   </header>
 
-  <section class="lanes" id="lanes" aria-label="名單分流">
-    <div class="lanesHead"><h2>名單分流</h2><span id="lanesNote">每位客人只會出現在一位業務的名單裡</span></div>
-    <div class="bar" id="bar"></div>
-    <div class="legend" id="legend"></div>
+<section class="panel flow" id="lanes" aria-label="名單分流">
+    <div class="flow-main">
+      <div class="ph"><h2>名單分流</h2><span id="lanesNote">每位客人只會在一位業務的名單裡</span></div>
+      <div class="figs" id="appFigs"></div>
+      <div class="bar" id="appBar"></div>
+      <div class="bar-labels" id="appLabels"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--accent)"></i>已約診</span>
+        <span><i class="sw" style="background:var(--called)"></i>已撥打</span>
+        <span><i class="sw" style="background:var(--waiting)"></i>待撥</span>
+        <span><i class="sw" style="background:var(--raised);box-shadow:inset 0 0 0 1px var(--line-strong)"></i>未分配</span>
+      </div>
+    </div>
+    <div class="flow-side">
+      <div class="ph"><h2>業務進度</h2><span>依名單人數</span></div>
+      <table class="rank"><thead><tr><th>業務</th><th></th><th class="r">已撥／名單</th><th class="r">約診</th></tr></thead><tbody id="appRank"></tbody></table>
+    </div>
   </section>
 
-  <section class="meBar hidden" id="meBar">
+  <section class="panel meBar hidden" id="meBar" aria-label="我的名單">
     <div class="meStats" id="meStats"></div>
   </section>
 
   <main class="work">
     <details class="filters" id="filterBox" open>
-      <summary><span>篩選條件 <span id="fCount"></span></span><button class="btn quiet" id="btnReset" type="button">全部清除</button></summary>
-      <input class="search" id="q" type="search" placeholder="搜尋姓名、電話或會員號" aria-label="搜尋姓名、電話或會員號">
+      <summary><span>篩選<span id="fCount"></span></span><button class="btn quiet" id="btnReset" type="button">全部清除</button></summary>
+      <div class="searchbox"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input class="search" id="q" type="search" placeholder="姓名、電話或會員號" aria-label="搜尋姓名、電話或會員號"></div>
       <div id="filterFields"></div>
     </details>
 
@@ -280,34 +397,30 @@ th.sorted .thBtn .arr{opacity:1}
       <div class="toolbar">
         <div class="trow">
           <div class="count" id="countLine"></div>
-          <label for="sortSel" style="font-size:13px;color:var(--muted)">排序</label>
-          <select id="sortSel">
-            <option value="tot:desc">消費總額 高到低</option>
-            <option value="tot:asc">消費總額 低到高</option>
-            <option value="lc:desc">最近消費 新到舊</option>
-            <option value="lc:asc">最近消費 舊到新</option>
-            <option value="lv:desc">最近到訪 新到舊</option>
-            <option value="lv:asc">最近到訪 舊到新</option>
-            <option value="age:asc">年齡 小到大</option>
-            <option value="id:asc">會員號</option>
-          </select>
-        </div>
-        <div class="trow" id="selRow">
           <button class="btn" id="btnSelAll" type="button">全選篩選結果</button>
-          <button class="btn quiet" id="btnSelClear" type="button">清除勾選</button>
-          <span class="sep"></span>
-          <button class="btn" id="btnExport" type="button">下載名單 Excel</button>
-        </div>
-        <div class="trow actions" id="supActions">
-          <span class="lbl">把勾選的客人</span>
-          <select id="assignTo" aria-label="分配給哪位業務"></select>
-          <button class="btn primary" id="btnAssign" type="button">分配</button>
-          <span class="sep"></span>
-          <button class="btn" id="btnSpread" type="button">平均分配給…</button>
-          <button class="btn danger" id="btnUnassign" type="button">收回分配</button>
+          <button class="btn" id="btnExport" type="button">下載名單</button>
+          <label class="lbl" for="sortKey">排序</label>
+          <select class="sel" id="sortKey">
+            <option value="tot">消費總額</option>
+            <option value="lc">最近消費</option>
+            <option value="lv">最近到訪</option>
+            <option value="age">年齡</option>
+            <option value="id">會員號</option>
+            <option value="s">所屬諮詢師</option>
+          </select>
+          <button class="btn" id="sortDir" type="button" aria-label="切換升冪或降冪"></button>
         </div>
       </div>
-      <div class="tablewrap"><table id="tbl"></table></div>
+      <div class="selbar hidden" id="supActions" role="region" aria-label="勾選的客人">
+        <span class="n" id="selN"></span>
+        <select class="sel" id="assignTo" aria-label="分配給哪位業務"></select>
+        <button class="btn primary" id="btnAssign" type="button">分配</button>
+        <span class="sep"></span>
+        <button class="btn quiet" id="btnSpread" type="button">平均分配給…</button>
+        <button class="btn quiet danger" id="btnUnassign" type="button">收回分配</button>
+        <div class="push"><button class="btn quiet" id="btnSelClear" type="button">取消勾選</button></div>
+      </div>
+      <div class="tablewrap"><table class="t" id="tbl"></table></div>
       <div id="emptyBox"></div>
       <div class="pager" id="pager"></div>
     </section>
@@ -425,11 +538,20 @@ function slimRows(rawRows){
 'use strict';
 var API = (window.CALLWS_CONFIG && window.CALLWS_CONFIG.api) || '';
 var RESULTS = [
-  {v:'未接通', t:'muted'}, {v:'已接通-有興趣', t:'ok'}, {v:'已接通-考慮中', t:'warn'},
-  {v:'已接通-無意願', t:'muted'}, {v:'已約診', t:'accent'}, {v:'空號/錯號', t:'bad'}, {v:'請勿再撥', t:'bad'}
+  {v:'未接通', t:''}, {v:'已接通-有興趣', t:'mid'}, {v:'已接通-考慮中', t:'warn'},
+  {v:'已接通-無意願', t:''}, {v:'已約診', t:'bk'}, {v:'空號/錯號', t:'neg'}, {v:'請勿再撥', t:'neg'}
 ];
 var TONE = {}; RESULTS.forEach(function(r){ TONE[r.v] = r.t; });
-var COLORS = ['#7A4E9A','#D9577A','#E09A1A','#2B9384','#3D78B0','#B36A86','#7F9246','#C8702A','#5867B5','#9A5B3C'];
+var ICON_DL = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>';
+// 排序：[升冪說明, 降冪說明, 第一次點的方向]
+var SORTS = {tot:['低到高','高到低','desc'], lc:['舊到新','新到舊','desc'], lv:['舊到新','新到舊','desc'], age:['小到大','大到小','asc'], id:['小到大','大到小','asc'], s:['升冪','降冪','asc']};
+var sort = {key:'tot', dir:'desc'};
+try { var sv = JSON.parse(localStorage.getItem('callws-sort') || 'null'); if (sv && SORTS[sv.key] && (sv.dir === 'asc' || sv.dir === 'desc')) sort = sv; } catch (e) {}
+function saveSort(){ try { localStorage.setItem('callws-sort', JSON.stringify(sort)); } catch (e) {} }
+function fmtPhone(p){ p = String(p || ''); return /^09\d{8}$/.test(p) ? p.slice(0, 4) + ' ' + p.slice(4, 7) + ' ' + p.slice(7) : p; }
+function fmtNum(n){ return (n || 0).toLocaleString('zh-TW'); }
+function pct(a, b){ return b ? Math.round(a / b * 100) : 0; }
+function shortDate(d){ d = String(d || ''); return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(5, 10) : d; }
 var NUM_KEYS = {la:1, tot:1, owe:1, sv:1, ln:1};
 var PAGE = 100, POLL_MS = 60000;
 var today = new Date(); today.setHours(0,0,0,0);
@@ -450,7 +572,37 @@ function toast(msg, ms){ var t = $('toast'); t.textContent = msg; t.classList.ad
 function daysSince(d){ if (!d) return null; var t = new Date(String(d).slice(0,10) + 'T00:00:00'); if (isNaN(t)) return null; return Math.round((today - t) / 86400000); }
 function money(n){ return n ? n.toLocaleString('zh-TW') : '0'; }
 function staffIdx(k){ return staff.indexOf(k); }
-function staffColor(k){ var i = staffIdx(k); return i >= 0 ? COLORS[i % COLORS.length] : 'var(--pool)'; }
+// 名單分流：首頁和工作畫面共用
+function renderFlow(pfx, sm, meName, emptyHint){
+  sm = sm || {total:0, unassigned:0, staff:[]};
+  var total = sm.total || 0, list = (sm.staff || []).slice();
+  var assigned = 0, called = 0, booked = 0;
+  list.forEach(function(st){ assigned += st.n || 0; called += st.called || 0; booked += st.booked || 0; });
+  var pool = sm.unassigned != null ? sm.unassigned : Math.max(0, total - assigned);
+  $(pfx + 'Figs').innerHTML =
+    '<div class="fig"><div class="l">未分配</div><div class="v">' + fmtNum(pool) + '<small>位</small></div><div class="s">占全部 ' + pct(pool, total) + '%</div></div>' +
+    '<div class="fig"><div class="l">已撥打</div><div class="v">' + fmtNum(called) + '<small>位</small></div><div class="s">已分配 ' + fmtNum(assigned) + ' 位中的 ' + pct(called, assigned) + '%</div></div>' +
+    '<div class="fig key"><div class="l">已約診</div><div class="v">' + fmtNum(booked) + '<small>位</small></div><div class="s">已撥打的 ' + pct(booked, called) + '%</div></div>';
+  var bar = '', labels = '', left = 0;
+  if (total) list.forEach(function(st){
+    if (!st.n) return;
+    var w = st.n / total * 100, bk = (st.booked || 0) / st.n * 100, cl = ((st.called || 0) - (st.booked || 0)) / st.n * 100;
+    bar += '<div class="bs" style="flex:0 0 calc(' + w + '% - 2px)" title="' + esc(st.name) + '：' + st.n + ' 位，已撥 ' + (st.called || 0) + '，約診 ' + (st.booked || 0) + '">' +
+      '<i style="flex:0 0 ' + bk + '%;background:var(--accent)"></i><i style="flex:0 0 ' + cl + '%;background:var(--called)"></i><i style="flex:1;background:var(--waiting)"></i></div>';
+    if (w >= 3.5) labels += '<span class="sl" style="left:' + left + '%">' + esc(st.name) + '</span>';
+    left += w;
+  });
+  bar += '<div class="pool" title="未分配 ' + fmtNum(pool) + ' 位"></div>';
+  labels += '<span style="right:0">未分配 <span class="mono">' + fmtNum(pool) + '</span></span>';
+  $(pfx + 'Bar').innerHTML = bar;
+  $(pfx + 'Labels').innerHTML = labels;
+  list.sort(function(a, b){ return (b.n || 0) - (a.n || 0); });
+  $(pfx + 'Rank').innerHTML = list.length ? list.map(function(st){
+    var mine = meName && st.name === meName;
+    return '<tr><td' + (mine ? ' class="me"' : '') + '>' + esc(st.name) + (mine ? '（我）' : '') + '</td><td class="cellbar"><div class="prog"><i style="width:' + pct(st.called || 0, st.n || 0) + '%"></i></div></td>' +
+      '<td class="r mono">' + (st.called || 0) + ' / ' + (st.n || 0) + '</td><td class="r mono ' + (st.booked ? 'bk' : 'zero') + '">' + (st.booked || 0) + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="hint">' + esc(emptyHint || '還沒有業務') + '</td></tr>';
+}
 
 /* ---------- 與 Apps Script 溝通 ---------- */
 function api(action, data){
@@ -476,14 +628,8 @@ function showLogin(msg){
   if (!API) { $('pubInfo').textContent = '網站還沒設定資料來源，請聯絡管理者。'; return; }
   api('public').then(function(res){
     var sm = res.summary;
-    $('pubInfo').textContent = sm.total ? '共 ' + sm.total.toLocaleString('zh-TW') + ' 位客人' : '還沒有客戶資料';
-    var total = sm.total || 1, bar = '', leg = '<div><span class="dot" style="background:var(--pool)"></span><b>未分配</b><small>' + sm.unassigned + ' 位</small></div>';
-    sm.staff.forEach(function(s, i){
-      var col = COLORS[i % COLORS.length];
-      if (s.n) bar += '<i style="flex-basis:' + (s.n / total * 100) + '%;background:' + col + '"></i>';
-      leg += '<div><span class="dot" style="background:' + col + '"></span><b>' + esc(s.name) + '</b><small>' + s.n + ' 位，已撥 ' + s.called + '，約診 ' + s.booked + '</small></div>';
-    });
-    $('pubBar').innerHTML = bar; $('pubLegend').innerHTML = leg;
+    $('pubInfo').innerHTML = sm.total ? '<span class="mono">' + fmtNum(sm.total) + '</span> 位客人' : '還沒有客戶資料';
+    renderFlow('pub', sm, '', '還沒有業務帳號');
     $('pubStaff').innerHTML = res.staff.length ? res.staff.map(function(s){ return '<button class="btn" type="button" data-name="' + esc(s.name) + '" data-pw="' + (s.pw ? 1 : 0) + '">' + esc(s.name) + '</button>'; }).join('') : '<span class="sub">還沒有業務帳號</span>';
   }, function(err){ $('pubInfo').textContent = '讀取失敗：' + err.msg; });
 }
@@ -727,7 +873,7 @@ function buildFilters(){
 function updateFilterMarks(){
   var n = Object.keys(state).filter(function(k){ return state[k]; }).length + ($('q').value.trim() ? 1 : 0) +
     FILTERS.filter(function(f){ return f.custom && f.on(); }).length;
-  $('fCount').textContent = n ? '（' + n + '）' : '';
+  $('fCount').textContent = n ? n : '';
   // 標示目前選中的快捷鍵
   document.querySelectorAll('#filterFields .fchip').forEach(function(b){
     var d = +b.getAttribute('data-days'), f = b.getAttribute('data-f'), from = new Date(today); from.setDate(from.getDate() - d);
@@ -777,18 +923,22 @@ $('filterFields').addEventListener('change', function(e){
 var qTimer;
 $('q').addEventListener('input', function(){ clearTimeout(qTimer); qTimer = setTimeout(onFilterChange, 200); });
 $('btnReset').addEventListener('click', function(e){ e.preventDefault(); state = {}; cx = {totMode:'range'}; $('q').value = ''; onFilterChange(); });
-$('sortSel').addEventListener('change', function(){ page = 0; applyFilters(); renderTable(); });
+function setSort(key, dir){
+  sort = {key:key, dir:dir || SORTS[key][2]}; saveSort();
+  page = 0; applyFilters(); renderTable(); renderToolbar();
+}
+$('sortKey').addEventListener('change', function(){ setSort(this.value); });
+$('sortDir').addEventListener('click', function(){ setSort(sort.key, sort.dir === 'asc' ? 'desc' : 'asc'); });
 function sortTh(key, label, cls){
-  var sp = $('sortSel').value.split(':'), on = sp[0] === key;
-  var arrow = on ? (sp[1] === 'asc' ? '▲' : '▼') : '↕';
-  return '<th class="sortable' + (cls ? ' ' + cls : '') + (on ? ' sorted' : '') + '" aria-sort="' + (on ? (sp[1] === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="thBtn" data-sort="' + key + '">' + label + '<span class="arr">' + arrow + '</span></button></th>';
+  var on = sort.key === key;
+  var icon = !on ? '<path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/>' : sort.dir === 'asc' ? '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>' : '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>';
+  return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + (on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="sh' + (on ? ' on' : '') + '" data-sort="' + key + '" title="點一下切換升冪或降冪">' + label + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg></button></th>';
 }
 $('tbl').addEventListener('click', function(e){
   var b = e.target.closest('[data-sort]'); if (!b) return;
-  var key = b.getAttribute('data-sort'), sp = $('sortSel').value.split(':');
-  // 第一次點：新的／高的在前；再點一次反過來
-  $('sortSel').value = key + ':' + (sp[0] === key && sp[1] === 'desc' ? 'asc' : 'desc');
-  page = 0; applyFilters(); renderTable();
+  var key = b.getAttribute('data-sort');
+  // 第一次點用這一欄慣用的方向，再點一次反過來
+  setSort(key, sort.key === key ? (sort.dir === 'asc' ? 'desc' : 'asc') : SORTS[key][2]);
 });
 
 function onFilterChange(){
@@ -808,14 +958,15 @@ function applyFilters(){
   });
   // 勾選只保留仍在名單裡的客人
   if (selected.size) selected.forEach(function(id){ if (!byId[id]) selected.delete(id); });
-  var sp = $('sortSel').value.split(':'), key = sp[0], dir = sp[1] === 'asc' ? 1 : -1;
+  if (view !== 'sup' && sort.key === 's') sort = {key:'tot', dir:'desc'};
+  var key = sort.key, dir = sort.dir === 'asc' ? 1 : -1;
   // 沒有資料的客人一律排在最後
   var val = function(r){ if (key === 'tot') return r.tot || 0; var v = key === 'id' ? r.id : r[key]; return (v === '' || v == null) ? null : v; };
   var cmp = function(a, b){
     var x = val(a), y = val(b);
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-    if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
-    return String(x).localeCompare(String(y)) * dir;
+    if (x === null || y === null) return x === y ? (a.id < b.id ? -1 : 1) : x === null ? 1 : -1;
+    var c = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y), 'zh-Hant');
+    return c * dir || (a.id < b.id ? -1 : 1);
   };
   filtered.sort(cmp);
 }
@@ -829,23 +980,15 @@ function renderInfo(){
   if (isSup) {
     if (!rows.length) { el.textContent = '還沒有客戶資料'; return; }
     var at = meta.custAt ? new Date(meta.custAt) : null;
-    el.textContent = '共 ' + rows.length.toLocaleString('zh-TW') + ' 位客人' + (at && !isNaN(at) ? '，報表更新於 ' + at.toLocaleDateString('zh-TW') + ' ' + at.toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}) : '');
+    var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+    el.innerHTML = '<span class="mono">' + fmtNum(rows.length) + '</span> 位客人' + (at && !isNaN(at) ? ' · 報表更新於 <span class="mono">' + at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate()) + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '</span>' : '');
   } else {
-    el.textContent = '你的名單有 ' + rows.length.toLocaleString('zh-TW') + ' 位客人';
+    el.innerHTML = '你的名單有 <span class="mono">' + fmtNum(rows.length) + '</span> 位客人';
   }
 }
 
 function renderLanes(){
-  if (!summary) { $('bar').innerHTML = ''; $('legend').innerHTML = ''; return; }
-  var total = summary.total || 1, bar = '', leg = '';
-  summary.staff.forEach(function(s, i){
-    var col = COLORS[i % COLORS.length];
-    if (s.n) bar += '<i style="flex-basis:' + (s.n / total * 100) + '%;background:' + col + '" title="' + esc(s.name) + '：' + s.n + ' 位"></i>';
-    leg += '<div><span class="dot" style="background:' + col + '"></span><b>' + esc(s.name) + (s.name === session.name ? '（我）' : '') + '</b><small>' + s.n + ' 位，已撥 ' + s.called + '，約診 ' + s.booked + '</small></div>';
-  });
-  leg = '<div><span class="dot" style="background:var(--pool)"></span><b>未分配</b><small>' + summary.unassigned + ' 位</small></div>' + leg;
-  $('bar').innerHTML = bar;
-  $('legend').innerHTML = summary.staff.length ? leg : leg + '<div><small>' + (isSup ? '還沒有業務，按右上「業務名單」新增' : '主管還沒建立業務帳號') + '</small></div>';
+  renderFlow('app', summary, isSup ? '' : session.name, isSup ? '還沒有業務，按右上「業務名單」新增' : '主管還沒建立業務帳號');
 }
 
 function renderMe(){
@@ -854,22 +997,27 @@ function renderMe(){
   bar.classList.remove('hidden');
   var n = rows.length, called = 0, booked = 0;
   rows.forEach(function(r){ var e = myRes[r.id]; if (e && e.r) { called++; if (e.r === '已約診') booked++; } });
-  $('meStats').innerHTML = '<span><strong>' + n + '</strong>位在我的名單</span><span><strong>' + called + '</strong>位已撥打</span><span><strong>' + (n - called) + '</strong>位待撥</span><span><strong>' + booked + '</strong>位已約診</span>';
+  $('meStats').innerHTML = '<div><b>' + n + '</b>我的名單</div><div><b>' + called + '</b>已撥打</div><div><b>' + (n - called) + '</b>待撥</div><div class="key"><b>' + booked + '</b>已約診</div>';
 }
 
 function renderToolbar(){
   var c = $('countLine');
   var sup = view === 'sup';
   var sel = selected.size;
-  c.innerHTML = (sup ? '符合篩選' : '我的名單中符合') + ' <strong>' + filtered.length.toLocaleString('zh-TW') + '</strong> 位' + (sup && sel ? '，<span class="sel">已勾選 ' + sel + ' 位</span>' : '');
+  c.innerHTML = (sup ? '符合篩選' : '我的名單中符合') + '<strong>' + fmtNum(filtered.length) + '</strong>位';
   $('btnSelAll').classList.toggle('hidden', !sup);
-  $('btnSelClear').classList.toggle('hidden', !sup || !sel);
-  $('selRow').querySelector('.sep').classList.toggle('hidden', !sup);
   $('btnSelAll').disabled = !filtered.length || sel === filtered.length;
-  $('btnSelAll').textContent = '全選篩選結果（' + filtered.length + '）';
-  $('btnExport').textContent = sup ? (sel ? '下載勾選的 ' + sel + ' 位' : '下載篩選結果') : '下載我的名單';
+  $('btnSelAll').textContent = filtered.length && sel === filtered.length ? '已全選' : '全選篩選結果';
+  $('btnExport').innerHTML = ICON_DL + (sup ? (sel ? '下載勾選的 ' + sel + ' 位' : '下載篩選結果') : '下載我的名單');
   $('btnExport').disabled = !(sel || filtered.length) || typeof XLSX === 'undefined';
-  $('supActions').classList.toggle('hidden', !sup);
+  $('supActions').classList.toggle('hidden', !sup || !sel);
+  $('selN').innerHTML = '已勾選 <b>' + fmtNum(sel) + '</b> 位';
+  $('sortKey').querySelector('option[value="s"]').hidden = !sup;
+  $('sortKey').value = sort.key;
+  var w = SORTS[sort.key];
+  $('sortDir').innerHTML = sort.dir === 'asc'
+    ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>升冪 · ' + w[0]
+    : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>降冪 · ' + w[1];
   var a = $('assignTo'); var prev = a.value;
   a.innerHTML = '<option value="">分配給…</option>' + staff.map(function(s){ return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
   a.value = staff.indexOf(prev) >= 0 ? prev : '';
@@ -880,8 +1028,8 @@ function renderToolbar(){
 $('assignTo').addEventListener('change', renderToolbar);
 
 function resultChip(e){
-  if (!e || !e.r) return '<span class="chip none">還沒撥打</span>';
-  return '<span class="chip tone-' + (TONE[e.r] || 'muted') + '">' + esc(e.r) + '</span>';
+  if (!e || !e.r) return '<span class="st none">還沒撥打</span>';
+  return '<span class="st"><i class="dot ' + (TONE[e.r] || '') + '"></i>' + esc(e.r) + '</span>';
 }
 function renderTable(){
   var t = $('tbl'), emptyBox = $('emptyBox');
@@ -905,33 +1053,33 @@ function renderTable(){
     var allOn = list.every(function(r){ return selected.has(r.id); });
     h += '<th><input type="checkbox" class="cb" id="cbPage" aria-label="勾選本頁"' + (allOn ? ' checked' : '') + '></th>';
   }
-  h += '<th>姓名</th><th>電話</th>' + (sup ? '<th>所屬諮詢師</th>' : '') + '<th>渠道</th><th>成交</th>' + sortTh('lv', '最近到訪') + sortTh('lc', '最近消費') + sortTh('tot', '消費總額', 'num');
+  h += sortTh('id', '客人') + '<th>電話</th>' + (sup ? sortTh('s', '諮詢師') : '') + '<th>渠道</th><th>成交</th>' + sortTh('lv', '最近到訪') + sortTh('lc', '最近消費') + sortTh('tot', '消費總額', 'r');
   h += sup ? '<th>分配給</th><th>撥打結果</th>' : '<th>撥打結果</th><th>備註</th>';
   h += '</tr></thead><tbody>';
   list.forEach(function(r){
     var on = selected.has(r.id);
     h += '<tr' + (on ? ' class="picked"' : '') + ' data-id="' + esc(r.id) + '">';
     if (sup) h += '<td><input type="checkbox" class="cb rowcb" aria-label="勾選 ' + esc(r.n) + '"' + (on ? ' checked' : '') + '></td>';
-    var who = [r.g || '', r.age != null ? r.age + ' 歲' : '', (r.c || '') + (r.d || '')].filter(Boolean).join('，');
-    h += '<td class="w wName"><span class="nm">' + esc(r.n) + '</span><span class="sub">' + esc(r.id) + (who ? '，' + esc(who) : '') + '</span></td>';
-    h += '<td>' + (r.ph ? '<a class="tel" href="tel:' + esc(r.ph) + '">' + esc(r.ph) + '</a>' : '<span class="sub">沒有電話</span>') + '</td>';
-    if (sup) h += '<td class="w wCons">' + esc(r.s || '') + '</td>';
-    var chs = [r.ch1, r.ch2].filter(function(x, i, a){ return x && a.indexOf(x) === i; }).join('／');
-    h += '<td class="w wCh">' + esc(r.ch0 || '') + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
-    h += '<td>' + (r.deal ? '<span class="chip' + (r.deal === '未成交' ? ' tone-muted' : ' tone-ok') + '">' + esc(r.deal) + '</span>' : '') + (r.owe ? ' <span class="chip tone-bad">欠費</span>' : '') + '</td>';
-    h += '<td>' + esc(r.lv || '') + '<span class="sub">' + esc(r.vt || '') + '</span></td>';
-    h += '<td>' + esc(r.lc || '') + (r.la ? '<span class="sub">' + money(r.la) + ' 元</span>' : '') + '</td>';
-    h += '<td class="num">' + money(r.tot) + '</td>';
+    var who = [r.g || '', r.age != null ? r.age + ' 歲' : '', r.c || ''].filter(Boolean).join(' · ');
+    h += '<td class="w wName"><span class="nm">' + esc(r.n) + '</span><span class="sub"><span class="mono">' + esc(r.id) + '</span>' + (who ? ' · ' + esc(who) : '') + '</span></td>';
+    h += '<td>' + (r.ph ? '<a class="tel" href="tel:' + esc(r.ph) + '">' + esc(fmtPhone(r.ph)) + '</a>' : '<span class="st none">沒有電話</span>') + '</td>';
+    if (sup) h += '<td class="w wCons d2">' + esc(r.s || '') + '</td>';
+    var chs = [r.ch1, r.ch2].filter(function(x, i, a){ return x && a.indexOf(x) === i && x !== r.ch0; }).join(' · ');
+    h += '<td class="w wCh"><span class="d2">' + esc(r.ch0 || '') + '</span>' + (chs ? '<span class="sub">' + esc(chs) + '</span>' : '') + '</td>';
+    h += '<td><span class="d2">' + esc(r.deal || '') + '</span>' + (r.owe ? '<span class="owe">欠費</span>' : '') + '</td>';
+    h += '<td>' + (r.lv ? '<span class="mono d2">' + esc(r.lv) + '</span>' : '<span class="st none">沒有紀錄</span>') + (r.vt ? '<span class="sub">' + esc(r.vt) + '</span>' : '') + '</td>';
+    h += '<td>' + (r.lc ? '<span class="mono d2">' + esc(r.lc) + '</span>' + (r.la ? '<span class="sub"><span class="mono">' + money(r.la) + '</span> 元</span>' : '') : '<span class="st none">沒有消費紀錄</span>') + '</td>';
+    h += '<td class="r mono">' + money(r.tot) + '</td>';
     if (sup) {
       var o = owner[r.id];
-      h += '<td>' + (o ? '<span class="chip"><span class="dot" style="background:' + staffColor(o) + '"></span>' + esc(o) + '</span><span class="sub">' + esc(ownerAt[r.id] || '') + '</span>' : '<span class="chip none">未分配</span>') + '</td>';
+      h += '<td>' + (o ? '<span>' + esc(o) + '</span><span class="sub mono" title="' + esc(ownerAt[r.id] || '') + ' 分配">' + esc(shortDate(ownerAt[r.id])) + '</span>' : '<span class="st none">未分配</span>') + '</td>';
       var e = lastRes[r.id];
-      h += '<td class="w wRes">' + resultChip(e) + (e && e.n ? '<span class="sub" title="' + esc(e.n) + '">' + esc(e.n.length > 14 ? e.n.slice(0, 14) + '…' : e.n) + '</span>' : '') + '</td>';
+      h += '<td class="w wRes">' + resultChip(e) + (e && e.n ? '<span class="sub clip" title="' + esc(e.n) + '">' + esc(e.n) + '</span>' : '') + '</td>';
     } else {
       var mine = myRes[r.id] || {};
       var cur = mine.r || '';
       var other = lastRes[r.id] && lastRes[r.id].by !== session.name ? lastRes[r.id] : null;
-      h += '<td><select class="rsel" aria-label="' + esc(r.n) + ' 的撥打結果"><option value="">還沒撥打</option>' + RESULTS.map(function(x){ return '<option' + (x.v === cur ? ' selected' : '') + '>' + esc(x.v) + '</option>'; }).join('') + '</select>' +
+      h += '<td><select class="sel rsel" aria-label="' + esc(r.n) + ' 的撥打結果"><option value="">還沒撥打</option>' + RESULTS.map(function(x){ return '<option' + (x.v === cur ? ' selected' : '') + '>' + esc(x.v) + '</option>'; }).join('') + '</select>' +
         (mine.c ? '<span class="sub">撥過 ' + mine.c + ' 次，最近 ' + esc(String(mine.at || '').slice(5, 16)) + '</span>' : '') +
         (other && other.r ? '<span class="sub">前一位業務：' + esc(other.r) + '</span>' : '') + '</td>';
       h += '<td><input class="note" type="text" maxlength="200" placeholder="例如：下週三再打" value="' + esc(mine.n || '') + '" aria-label="' + esc(r.n) + ' 的備註"></td>';
@@ -940,8 +1088,8 @@ function renderTable(){
   });
   t.innerHTML = h + '</tbody>';
   var p = $('pager');
-  p.innerHTML = '<span>第 ' + (page * PAGE + 1) + '–' + Math.min(filtered.length, page * PAGE + PAGE) + ' 位，共 ' + filtered.length + ' 位</span>' +
-    '<span><button class="btn" type="button" id="pgPrev"' + (page ? '' : ' disabled') + '>上一頁</button> <button class="btn" type="button" id="pgNext"' + (page < pages - 1 ? '' : ' disabled') + '>下一頁</button></span>';
+  p.innerHTML = '<span>第 <span class="mono">' + (page * PAGE + 1) + '–' + Math.min(filtered.length, page * PAGE + PAGE) + '</span> 位，共 <span class="mono">' + fmtNum(filtered.length) + '</span> 位</span>' +
+    '<span class="pg"><button class="btn" type="button" id="pgPrev"' + (page ? '' : ' disabled') + '>上一頁</button><button class="btn" type="button" id="pgNext"' + (page < pages - 1 ? '' : ' disabled') + '>下一頁</button></span>';
   $('pgPrev').onclick = function(){ page--; renderTable(); $('tbl').scrollIntoView({block:'nearest'}); };
   $('pgNext').onclick = function(){ page++; renderTable(); $('tbl').scrollIntoView({block:'nearest'}); };
 }
@@ -1040,7 +1188,7 @@ $('btnSpread').addEventListener('click', function(){
   var ids = Array.from(selected);
   var list = summary ? summary.staff : staff.map(function(n){ return {name:n, n:0}; });
   var html = '<h3>平均分配 ' + ids.length + ' 位客人</h3><p>勾選要分配的業務：</p><ul class="staffList pickList">' +
-    list.map(function(s, i){ return '<li><label class="ck"><input type="checkbox" class="spPick" value="' + esc(s.name) + '" checked><span class="dot" style="background:' + COLORS[i % COLORS.length] + '"></span>' + esc(s.name) + '</label><span class="c">目前 ' + s.n + ' 位</span></li>'; }).join('') +
+    list.map(function(s, i){ return '<li><label class="ck"><input type="checkbox" class="spPick" value="' + esc(s.name) + '" checked>' + esc(s.name) + '</label><span class="c">目前 ' + s.n + ' 位</span></li>'; }).join('') +
     '</ul><div class="pickAll"><button type="button" class="btn quiet" id="spAll">全選</button><button type="button" class="btn quiet" id="spNone">全不選</button></div>' +
     '<label class="ck"><input type="radio" name="spWay" value="equal" checked> 每人分一樣多（<span id="spEach"></span>）</label>' +
     '<label class="ck"><input type="radio" name="spWay" value="balance"> 補給目前名單最少的人，讓大家總數接近</label>';
@@ -1087,7 +1235,7 @@ function openStaff(){
   var html = '<h3>業務名單</h3><p>只有名單上的人可以被分配客人。業務打開網址後點自己的名字就能進入。</p><ul class="staffList">';
   if (!list.length) html += '<li><span class="sub">還沒有業務</span></li>';
   list.forEach(function(s, i){
-    html += '<li><span class="dot" style="background:' + COLORS[i % COLORS.length] + '"></span>' + esc(s.name) + '<span class="c">' + s.n + ' 位</span><button class="btn quiet danger" type="button" data-del="' + esc(s.name) + '">移除</button></li>';
+    html += '<li>' + esc(s.name) + '<span class="c">' + s.n + ' 位</span><button class="btn quiet danger" type="button" data-del="' + esc(s.name) + '">移除</button></li>';
   });
   html += '</ul><div class="addRow"><input id="newStaff" type="text" maxlength="30" placeholder="輸入名字" autocomplete="off">' +
     '<input id="newStaffPw" type="text" maxlength="50" placeholder="密碼（可留空）" autocomplete="off">' +
