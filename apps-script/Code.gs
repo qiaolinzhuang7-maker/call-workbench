@@ -239,7 +239,7 @@ function publicInfo() {
   var accs = readAccounts();
   var st = readState();
   var staff = accs.filter(function (a) { return a.role === '業務'; }).map(function (a) { return { name: a.name, pw: !!a.pw }; });
-  return { ok: true, staff: staff, summary: summarize(st) };
+  return { ok: true, staff: staff, sups: st.sups, summary: summarize(st) };
 }
 
 /* ================= 讀取資料 ================= */
@@ -258,10 +258,18 @@ function sheetRows(name, width) {
 function staffNames() {
   return readAccounts().filter(function (a) { return a.role === '業務'; }).map(function (a) { return a.name; });
 }
+/** 可以被分配客人、可以撥打的人：業務，加上主管 */
+function callers() {
+  var accs = readAccounts();
+  var sales = accs.filter(function (a) { return a.role === '業務'; }).map(function (a) { return a.name; });
+  var sups = accs.filter(function (a) { return a.role === '主管' && sales.indexOf(a.name) < 0; }).map(function (a) { return a.name; });
+  return { sales: sales, sups: sups, all: sales.concat(sups) };
+}
 
 /** 讀取目前狀態：客戶、有效分配、撥打紀錄 */
 function readState() {
-  var staff = staffNames();
+  var who = callers();
+  var staff = who.all;
   var staffSet = {}; staff.forEach(function (s) { staffSet[s] = 1; });
   var cust = sheetRows(SHEET.CUST, CUST_KEYS.length).filter(function (r) { return r[0]; });
   var custIdx = {}; cust.forEach(function (r, i) { custIdx[r[0]] = i; });
@@ -271,7 +279,7 @@ function readState() {
     if (r[0] && staffSet[r[1]] && (r[0] in custIdx) && !asg[r[0]]) asg[r[0]] = { o: r[1], at: r[2], by: r[3] };
   });
   var res = sheetRows(SHEET.RES, 6).filter(function (r) { return r[0] && r[1]; });
-  return { staff: staff, cust: cust, custIdx: custIdx, asg: asg, res: res };
+  return { staff: staff, sales: who.sales, sups: who.sups, cust: cust, custIdx: custIdx, asg: asg, res: res };
 }
 
 function summarize(st) {
@@ -293,8 +301,9 @@ function load(me, req) {
   var st = readState();
   var custAt = props().getProperty('custAt') || '';
   var meta = { custAt: custAt, files: props().getProperty('custFiles') || '' };
-  var o = { ok: true, apiVer: 2, rev: rev, me: me, staff: st.staff, summary: summarize(st), keys: CUST_KEYS, meta: meta };
+  var o = { ok: true, apiVer: 3, rev: rev, me: me, staff: st.staff, sups: st.sups, summary: summarize(st), keys: CUST_KEYS, meta: meta };
   if (me.role === '主管') {
+    // 主管看得到全部客人；分配給主管自己的客人，主管也可以撥打
     o.cust = (req && req.custAt && req.custAt === custAt) ? null : st.cust;
     o.asg = Object.keys(st.asg).map(function (id) { var a = st.asg[id]; return [id, a.o, a.at]; });
     o.res = st.res;
@@ -309,7 +318,7 @@ function load(me, req) {
   return o;
 }
 
-/* ================= 業務：記錄撥打結果 ================= */
+/* ================= 業務／主管：記錄撥打結果（只能記自己名單上的客人） ================= */
 function saveResult(me, req) {
   var id = String(req.id || '');
   var ss = SpreadsheetApp.getActive();
@@ -351,8 +360,8 @@ function assign(me, req) {
   var mode = req.mode;
   if (mode === 'to' && !staffSet[req.target]) fail('找不到這位業務，請重新整理');
   if (mode === 'spread' && !st.staff.length) fail('還沒有任何業務帳號');
-  // 平均分配的對象：主管勾選的業務（沒指定就是全部業務）
-  var pool = Array.isArray(req.targets) ? st.staff.filter(function (s) { return req.targets.indexOf(s) >= 0; }) : st.staff;
+  // 平均分配的對象：主管勾選的人（沒指定就是全部業務，不含主管）
+  var pool = Array.isArray(req.targets) ? st.staff.filter(function (s) { return req.targets.indexOf(s) >= 0; }) : st.sales;
   if (mode === 'spread' && !pool.length) fail('請至少選一位業務');
   var share = {}; pool.forEach(function (s) { share[s] = 0; });
   var cIdx = CUST_KEYS.indexOf('s');

@@ -235,6 +235,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .who b{color:var(--text);font-weight:500}
 .busy{opacity:.6;pointer-events:none}
 .rank .me{color:var(--accent)}
+.tagSup{font-size:12px;color:var(--muted);margin-left:4px}
 
 /* 較長的欄位換行，讓整張表放得下 */
 .t td.w{white-space:normal}
@@ -375,6 +376,10 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
       <p id="dataInfo">正在讀取名單…</p>
     </div>
     <div class="topRight">
+      <div class="seg hidden" id="roleSeg" role="group" aria-label="切換檢視">
+        <button type="button" data-role="sup" aria-pressed="true">主管分配</button>
+        <button type="button" data-role="staff" aria-pressed="false">我的撥打</button>
+      </div>
       <span class="who" id="whoAmI"></span>
       <button class="btn hidden" id="btnStaff" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>業務名單</button>
       <button class="btn hidden" id="btnImport" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>匯入客戶報表</button>
@@ -585,6 +590,9 @@ var session = null;   // {token, name, role}
 try { session = JSON.parse(localStorage.getItem('callws-session') || 'null'); } catch (e) {}
 var isSup = false, view = 'sup';
 var staff = [], summary = null, meta = {}, rev = '';
+var supSet = {}, supCall = false;   // supCall：後端是否支援主管撥打
+function setSups(list){ supSet = {}; (list || []).forEach(function(n){ supSet[n] = 1; }); }
+function staffLabel(n){ return supSet[n] ? n + '（主管）' : n; }
 var rows = [], byId = {}, owner = {}, ownerAt = {}, lastRes = {}, myRes = {};
 var filtered = [], selected = new Set(), page = 0, loadedOnce = false;
 var state = {};
@@ -622,7 +630,7 @@ function renderFlow(pfx, sm, meName, emptyHint){
   list.sort(function(a, b){ return (b.n || 0) - (a.n || 0); });
   $(pfx + 'Rank').innerHTML = list.length ? list.map(function(st){
     var mine = meName && st.name === meName;
-    return '<tr><td' + (mine ? ' class="me"' : '') + '>' + esc(st.name) + (mine ? '（我）' : '') + '</td><td class="cellbar"><div class="prog"><i style="width:' + pct(st.called || 0, st.n || 0) + '%"></i></div></td>' +
+    return '<tr><td' + (mine ? ' class="me"' : '') + '>' + esc(st.name) + (mine ? '（我）' : '') + (supSet[st.name] ? '<span class="tagSup">主管</span>' : '') + '</td><td class="cellbar"><div class="prog"><i style="width:' + pct(st.called || 0, st.n || 0) + '%"></i></div></td>' +
       '<td class="r mono">' + (st.called || 0) + ' / ' + (st.n || 0) + '</td><td class="r mono ' + (st.booked ? 'bk' : 'zero') + '">' + (st.booked || 0) + '</td></tr>';
   }).join('') : '<tr><td colspan="4" class="hint">' + esc(emptyHint || '還沒有業務') + '</td></tr>';
 }
@@ -651,6 +659,7 @@ function showLogin(msg){
   if (!API) { $('pubInfo').textContent = '網站還沒設定資料來源，請聯絡管理者。'; return; }
   api('public').then(function(res){
     var sm = res.summary;
+    setSups(res.sups);
     $('pubInfo').innerHTML = sm.total ? '<span class="mono">' + fmtNum(sm.total) + '</span> 位客人' : '還沒有客戶資料';
     renderFlow('pub', sm, '', '還沒有業務帳號');
     $('pubStaff').innerHTML = res.staff.length ? res.staff.map(function(s){ return '<button class="btn" type="button" data-name="' + esc(s.name) + '" data-pw="' + (s.pw ? 1 : 0) + '">' + esc(s.name) + '</button>'; }).join('') : '<span class="sub">還沒有業務帳號</span>';
@@ -695,7 +704,7 @@ $('loginForm').addEventListener('submit', function(e){
 function logout(msg){
   if (session && !msg) api('logout').catch(function(){});
   session = null; try { localStorage.removeItem('callws-session'); } catch (x) {}
-  rows = []; byId = {}; owner = {}; ownerAt = {}; lastRes = {}; myRes = {}; staff = []; summary = null; meta = {}; rev = ''; loadedOnce = false;
+  rows = []; byId = {}; owner = {}; ownerAt = {}; lastRes = {}; myRes = {}; staff = []; summary = null; meta = {}; rev = ''; loadedOnce = false; supSet = {}; supCall = false;
   selected.clear(); state = {};
   clearInterval(pollTimer);
   $('tbl').innerHTML = '';
@@ -729,6 +738,7 @@ function applyLoad(res){
   rev = res.rev;
   if ('apiVer' in res || res.cust !== undefined) apiVer = res.apiVer || 1;
   staff = res.staff || [];
+  if ('sups' in res || res.cust !== undefined) { supCall = Array.isArray(res.sups); setSups(res.sups); }
   summary = res.summary || null;
   meta = res.meta || {};
   if (res.cust) {
@@ -1046,31 +1056,45 @@ function applyFilters(){
 }
 
 /* ---------- 畫面 ---------- */
-function renderAll(){ renderLanes(); renderMe(); renderTable(); renderToolbar(); renderInfo(); }
+function renderAll(){ renderRoleSeg(); renderLanes(); renderMe(); renderTable(); renderToolbar(); renderInfo(); }
+function renderRoleSeg(){
+  $('roleSeg').classList.toggle('hidden', !(isSup && supCall));
+  $('roleSeg').querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-role') === view ? 'true' : 'false'); });
+}
+function setView(v){
+  if (view === v) return;
+  view = v; selected.clear(); page = 0; state = {}; cx = {totMode:'range'}; $('q').value = '';
+  $('lanesNote').textContent = v === 'sup' ? '每位客人只會出現在一位業務的名單裡' : '這裡只列出分配給你自己的客人';
+  closeColPop(); renderColsBtn();
+  buildFilters(); applyFilters(); renderAll();
+}
+$('roleSeg').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-role]'); if (b) setView(b.getAttribute('data-role'));
+});
 
 function renderInfo(){
   var el = $('dataInfo');
   if (!loadedOnce) { el.textContent = '正在讀取名單…'; return; }
-  if (isSup) {
+  if (view === 'sup') {
     if (!rows.length) { el.textContent = '還沒有客戶資料'; return; }
     var at = meta.custAt ? new Date(meta.custAt) : null;
     var pad = function(n){ return (n < 10 ? '0' : '') + n; };
     el.innerHTML = '<span class="mono">' + fmtNum(rows.length) + '</span> 位客人' + (at && !isNaN(at) ? ' · 報表更新於 <span class="mono">' + at.getFullYear() + '-' + pad(at.getMonth() + 1) + '-' + pad(at.getDate()) + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()) + '</span>' : '');
   } else {
-    el.innerHTML = '你的名單有 <span class="mono">' + fmtNum(rows.length) + '</span> 位客人';
+    el.innerHTML = '你的名單有 <span class="mono">' + fmtNum(baseRows().length) + '</span> 位客人';
   }
 }
 
 function renderLanes(){
-  renderFlow('app', summary, isSup ? '' : session.name, isSup ? '還沒有業務，按右上「業務名單」新增' : '主管還沒建立業務帳號');
+  renderFlow('app', summary, view === 'staff' ? session.name : '', isSup ? '還沒有業務，按右上「業務名單」新增' : '主管還沒建立業務帳號');
 }
 
 function renderMe(){
   var bar = $('meBar');
   if (view !== 'staff') { bar.classList.add('hidden'); return; }
   bar.classList.remove('hidden');
-  var n = rows.length, called = 0, booked = 0;
-  rows.forEach(function(r){ var e = myRes[r.id]; if (e && e.r) { called++; if (e.r === '已約診') booked++; } });
+  var mine = baseRows(), n = mine.length, called = 0, booked = 0;
+  mine.forEach(function(r){ var e = myRes[r.id]; if (e && e.r) { called++; if (e.r === '已約診') booked++; } });
   $('meStats').innerHTML = '<div><b>' + n + '</b>我的名單</div><div><b>' + called + '</b>已撥打</div><div><b>' + (n - called) + '</b>待撥</div><div class="key"><b>' + booked + '</b>已約診</div>';
 }
 
@@ -1093,7 +1117,7 @@ function renderToolbar(){
     ? '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>升冪 · ' + w[0]
     : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>降冪 · ' + w[1];
   var a = $('assignTo'); var prev = a.value;
-  a.innerHTML = '<option value="">分配給…</option>' + staff.map(function(s){ return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
+  a.innerHTML = '<option value="">分配給…</option>' + staff.map(function(s){ return '<option value="' + esc(s) + '">' + esc(staffLabel(s)) + '</option>'; }).join('');
   a.value = staff.indexOf(prev) >= 0 ? prev : '';
   ['btnAssign','btnSpread','btnUnassign'].forEach(function(id){ $(id).disabled = !sel; });
   $('btnAssign').disabled = !sel || !a.value;
@@ -1109,9 +1133,11 @@ function renderTable(){
   var t = $('tbl'), emptyBox = $('emptyBox');
   var sup = view === 'sup';
   if (!loadedOnce) { t.innerHTML = ''; emptyBox.innerHTML = '<div class="empty">正在讀取名單…</div>'; $('pager').innerHTML = ''; return; }
-  if (!rows.length) {
+  if (!rows.length || (!sup && !baseRows().length)) {
     t.innerHTML = '';
-    emptyBox.innerHTML = sup ? '<div class="empty"><strong>還沒有客戶資料</strong>按右上角「匯入客戶報表」，選擇系統匯出的客戶列表 Excel，可以一次選多個檔案。</div>' : '<div class="empty"><strong>你的名單還是空的</strong>主管還沒有分配客人給你。</div>';
+    emptyBox.innerHTML = sup ? '<div class="empty"><strong>還沒有客戶資料</strong>按右上角「匯入客戶報表」，選擇系統匯出的客戶列表 Excel，可以一次選多個檔案。</div>'
+      : isSup ? '<div class="empty"><strong>你的名單還是空的</strong>切回「主管分配」，勾選客人後在「分配給…」選「' + esc(session.name) + '（主管）」，這些客人就會出現在這裡。</div>'
+      : '<div class="empty"><strong>你的名單還是空的</strong>主管還沒有分配客人給你。</div>';
     $('pager').innerHTML = ''; return;
   }
   if (!filtered.length) {
@@ -1269,7 +1295,7 @@ $('btnSpread').addEventListener('click', function(){
   var ids = Array.from(selected);
   var list = summary ? summary.staff : staff.map(function(n){ return {name:n, n:0}; });
   var html = '<h3>平均分配 ' + ids.length + ' 位客人</h3><p>勾選要分配的業務：</p><ul class="staffList pickList">' +
-    list.map(function(s, i){ return '<li><label class="ck"><input type="checkbox" class="spPick" value="' + esc(s.name) + '" checked>' + esc(s.name) + '</label><span class="c">目前 ' + s.n + ' 位</span></li>'; }).join('') +
+    list.map(function(s, i){ return '<li><label class="ck"><input type="checkbox" class="spPick" value="' + esc(s.name) + '"' + (supSet[s.name] ? '' : ' checked') + '>' + esc(staffLabel(s.name)) + '</label><span class="c">目前 ' + s.n + ' 位</span></li>'; }).join('') +
     '</ul><div class="pickAll"><button type="button" class="btn quiet" id="spAll">全選</button><button type="button" class="btn quiet" id="spNone">全不選</button></div>' +
     '<label class="ck"><input type="radio" name="spWay" value="equal" checked> 每人分一樣多（<span id="spEach"></span>）</label>' +
     '<label class="ck"><input type="radio" name="spWay" value="balance"> 補給目前名單最少的人，讓大家總數接近</label>';
@@ -1312,8 +1338,8 @@ function staffCall(action, data, okMsg){
   .then(function(ok){ document.body.classList.remove('busy'); return ok; });
 }
 function openStaff(){
-  var list = summary ? summary.staff : [];
-  var html = '<h3>業務名單</h3><p>只有名單上的人可以被分配客人。業務打開網址後點自己的名字就能進入。</p><ul class="staffList">';
+  var list = (summary ? summary.staff : []).filter(function(s){ return !supSet[s.name]; });
+  var html = '<h3>業務名單</h3><p>名單上的業務可以被分配客人，打開網址後點自己的名字就能進入。' + (supCall ? '主管也可以被分配，在「分配給…」選自己就好。' : '') + '</p><ul class="staffList">';
   if (!list.length) html += '<li><span class="sub">還沒有業務</span></li>';
   list.forEach(function(s, i){
     html += '<li>' + esc(s.name) + '<span class="c">' + s.n + ' 位</span><button class="btn quiet danger" type="button" data-del="' + esc(s.name) + '">移除</button></li>';
