@@ -104,7 +104,9 @@ function route(req) {
   var me = auth(req.token);
   if (a === 'logout') { CacheService.getScriptCache().remove('s_' + req.token); return { ok: true }; }
   if (a === 'load') return load(me, req);
-  if (a === 'saveResult') { needRole(me, '業務'); return withLock(function () { return saveResult(me, req); }); }
+  // 業務和主管都能記錄自己名單上的客人；主管另外可以修改任何客人的撥打結果和備註
+  if (a === 'saveResult') return withLock(function () { return saveResult(me, req); });
+  if (a === 'supSetResult') { needRole(me, '主管'); return withLock(function () { return supSetResult(me, req); }); }
   if (a === 'assign') { needRole(me, '主管'); return withLock(function () { return assign(me, req); }); }
   if (a === 'staffAdd') { needRole(me, '主管'); return withLock(function () { return staffAdd(me, req); }); }
   if (a === 'staffRemove') { needRole(me, '主管'); return withLock(function () { return staffRemove(me, req); }); }
@@ -301,7 +303,7 @@ function load(me, req) {
   var st = readState();
   var custAt = props().getProperty('custAt') || '';
   var meta = { custAt: custAt, files: props().getProperty('custFiles') || '' };
-  var o = { ok: true, apiVer: 3, rev: rev, me: me, staff: st.staff, sups: st.sups, summary: summarize(st), keys: CUST_KEYS, meta: meta };
+  var o = { ok: true, apiVer: 4, rev: rev, me: me, staff: st.staff, sups: st.sups, summary: summarize(st), keys: CUST_KEYS, meta: meta };
   if (me.role === '主管') {
     // 主管看得到全部客人；分配給主管自己的客人，主管也可以撥打
     o.cust = (req && req.custAt && req.custAt === custAt) ? null : st.cust;
@@ -325,21 +327,40 @@ function saveResult(me, req) {
   var owner = '';
   sheetRows(SHEET.ASG, 2).some(function (r) { if (r[0] === id) { owner = r[1]; return true; } });
   if (owner !== me.name) fail('這位客人已經不在你的名單裡（可能被主管收回或改派）', 'gone');
-  var sh = ss.getSheetByName(SHEET.RES);
+  var e = writeRes(id, me.name, req, true);
+  return { ok: true, entry: e, rev: bumpRev() };
+}
+
+/** 寫入一筆撥打紀錄（會員號＋業務 為一筆）；countCall：選了結果就把撥打次數加一 */
+function writeRes(id, who, req, countCall) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(SHEET.RES);
   var rows = sheetRows(SHEET.RES, 6), at = -1;
-  for (var i = 0; i < rows.length; i++) if (rows[i][0] === id && rows[i][1] === me.name) { at = i; break; }
-  var e = at >= 0 ? rows[at].slice() : [id, me.name, '', '', '0', ''];
+  for (var i = 0; i < rows.length; i++) if (rows[i][0] === id && rows[i][1] === who) { at = i; break; }
+  var e = at >= 0 ? rows[at].slice() : [id, who, '', '', '0', ''];
   if ('r' in req) {
     var r = String(req.r || '');
     if (r && RESULTS.indexOf(r) < 0) fail('撥打結果不正確');
     e[2] = r;
-    if (req.call && r) e[4] = String((+e[4] || 0) + 1);
+    if (countCall && req.call && r) e[4] = String((+e[4] || 0) + 1);
   }
   if ('n' in req) e[3] = String(req.n || '').slice(0, 200);
   e[5] = nowStr();
   var rowNo = at >= 0 ? at + 2 : Math.max(sh.getLastRow(), 1) + 1;
   ensureRows(sh, rowNo);
   sh.getRange(rowNo, 1, 1, 6).setNumberFormat('@').setValues([e]);
+  return e;
+}
+
+/* ================= 主管：修改任何客人的撥打結果和備註 ================= */
+// 客人有分配 → 改在負責業務的那筆紀錄上（業務重新整理就看到）；沒分配 → 記在主管自己名下
+// 主管的修改不增加撥打次數，每次修改都寫進「操作紀錄」分頁
+function supSetResult(me, req) {
+  var id = String(req.id || '');
+  var st = readState();
+  if (!(id in st.custIdx)) fail('找不到這位客人，請重新整理');
+  var who = st.asg[id] ? st.asg[id].o : me.name;
+  var e = writeRes(id, who, req, false);
+  logOp(me.name, '修改撥打紀錄', id + '（' + who + '）' + ('r' in req ? ' 結果：' + (e[2] || '還沒撥打') : '') + ('n' in req ? ' 備註：' + e[3] : ''));
   return { ok: true, entry: e, rev: bumpRev() };
 }
 

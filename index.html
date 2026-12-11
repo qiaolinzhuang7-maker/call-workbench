@@ -236,6 +236,16 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
 .busy{opacity:.6;pointer-events:none}
 .rank .me{color:var(--accent)}
 .tagSup{font-size:12px;color:var(--muted);margin-left:4px}
+.resBtn{display:block;width:100%;border:0;background:none;padding:6px 8px;margin:-6px -8px;border-radius:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:background-color .15s var(--ease)}
+.resBtn:hover{background:var(--raised)}
+.resBtn .edit{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);opacity:0;margin-left:6px;transition:opacity .15s var(--ease)}
+.resBtn:hover .edit,.resBtn:focus-visible .edit{opacity:1}
+.resBtn .edit svg.i{width:12px;height:12px}
+.dlg .fld{display:block;font-size:13px;color:var(--text-2);margin:16px 0 4px}
+.dlg select.sel{width:100%}
+.dlg textarea{width:100%;min-height:88px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font:inherit;font-size:14px;resize:vertical}
+.dlg .note2{font-size:12px;color:var(--muted);margin-top:12px}
+@media (hover:none){.resBtn .edit{opacity:1}}
 
 /* 較長的欄位換行，讓整張表放得下 */
 .t td.w{white-space:normal}
@@ -593,7 +603,7 @@ var staff = [], summary = null, meta = {}, rev = '';
 var supSet = {}, supCall = false;   // supCall：後端是否支援主管撥打
 function setSups(list){ supSet = {}; (list || []).forEach(function(n){ supSet[n] = 1; }); }
 function staffLabel(n){ return supSet[n] ? n + '（主管）' : n; }
-var rows = [], byId = {}, owner = {}, ownerAt = {}, lastRes = {}, myRes = {};
+var rows = [], byId = {}, owner = {}, ownerAt = {}, lastRes = {}, myRes = {}, resBy = {};
 var filtered = [], selected = new Set(), page = 0, loadedOnce = false;
 var state = {};
 var cx = {totMode:'range'};
@@ -763,9 +773,10 @@ function applyLoad(res){
   }
   owner = {}; ownerAt = {};
   (res.asg || []).forEach(function(a){ owner[a[0]] = a[1]; ownerAt[a[0]] = a[2]; });
-  lastRes = {}; myRes = {};
+  lastRes = {}; myRes = {}; resBy = {};
   (res.res || []).forEach(function(r){
     var e = {by:r[1], r:r[2], n:r[3], c:+r[4] || 0, at:r[5]};
+    (resBy[r[0]] = resBy[r[0]] || {})[r[1]] = e;
     if (r[1] === session.name) myRes[r[0]] = e;
     if (e.r && (!lastRes[r[0]] || e.at > lastRes[r[0]].at)) lastRes[r[0]] = e;
     else if (!e.r && e.n && !lastRes[r[0]]) lastRes[r[0]] = e;
@@ -1181,7 +1192,7 @@ function renderTable(){
       var o = owner[r.id];
       if (cOwner) h += '<td>' + (o ? '<span>' + esc(o) + '</span><span class="sub mono" title="' + esc(ownerAt[r.id] || '') + ' 分配">' + esc(shortDate(ownerAt[r.id])) + '</span>' : '<span class="st none">未分配</span>') + '</td>';
       var e = lastRes[r.id];
-      h += '<td class="w wRes">' + resultChip(e) + (e && e.n ? '<span class="sub clip" title="' + esc(e.n) + '">' + esc(e.n) + '</span>' : '') + '</td>';
+      h += '<td class="w wRes"><button type="button" class="resBtn" data-edit="' + esc(r.id) + '" title="修改撥打結果或備註">' + resultChip(e) + '<span class="edit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 1 1 2.9 2.9L7 18.8 3 20l1.2-4z"/></svg>修改</span>' + (e && e.n ? '<span class="sub clip" title="' + esc(e.n) + '">' + esc(e.n) + '</span>' : '') + '</button></td>';
     } else {
       var mine = myRes[r.id] || {};
       var cur = mine.r || '';
@@ -1252,6 +1263,47 @@ function saveResult(id, patch){
       if (err.code === 'gone') reload(); else renderTable();
       renderMe();
     });
+  });
+}
+
+/* ---------- 主管：修改任何客人的撥打結果和備註 ---------- */
+$('tbl').addEventListener('click', function(e){
+  var b = e.target.closest('[data-edit]'); if (!b || view !== 'sup') return;
+  openResEdit(b.getAttribute('data-edit'));
+});
+function openResEdit(id){
+  var r = byId[id]; if (!r) return;
+  if (apiVer < 4) { modal('<h3>請先更新 Apps Script</h3><p>主管直接修改撥打結果和備註，需要新版的 Code.gs。請把試算表裡的 Apps Script 換成新版，並部署「新版本」後再試。</p>', [{label:'知道了', value:1, primary:true}]); return; }
+  var o = owner[id] || '';
+  var who = o || session.name;
+  var cur = (resBy[id] || {})[who] || {};
+  var html = '<h3>' + esc(r.n) + '</h3><p><span class="mono">' + esc(r.id) + '</span> · ' + (o ? '目前在 ' + esc(staffLabel(o)) + ' 的名單' : '還沒分配') + '</p>' +
+    '<label class="fld" for="seR">撥打結果</label><select class="sel" id="seR"><option value="">還沒撥打</option>' +
+    RESULTS.map(function(x){ return '<option' + (x.v === (cur.r || '') ? ' selected' : '') + '>' + esc(x.v) + '</option>'; }).join('') + '</select>' +
+    '<label class="fld" for="seN">備註</label><textarea id="seN" maxlength="200" placeholder="例如：下週三再打">' + esc(cur.n || '') + '</textarea>' +
+    '<p class="note2">' + (o && o !== session.name ? '會改在 ' + esc(o) + ' 的撥打紀錄上，' + esc(o) + ' 重新整理就會看到。' : '會記在你自己名下。') + '主管的修改不會增加撥打次數，每次修改都記在試算表的「操作紀錄」。</p>';
+  var p = modal(html, [{label:'取消', value:null}, {label:'儲存', value:'save', primary:true}]);
+  var vr = cur.r || '', vn = cur.n || '';
+  $('dlg').querySelector('.dlgBtns .primary').addEventListener('click', function(){ vr = $('seR').value; vn = $('seN').value.trim(); }, true);
+  setTimeout(function(){ var s = $('seR'); if (s) s.focus(); }, 0);
+  p.then(function(go){
+    if (!go) return;
+    var patch = {};
+    if (vr !== (cur.r || '')) patch.r = vr;
+    if (vn !== (cur.n || '')) patch.n = vn;
+    if (!Object.keys(patch).length) { toast('沒有變更'); return; }
+    document.body.classList.add('busy');
+    api('supSetResult', Object.assign({id:id}, patch)).then(function(res){
+      var x = res.entry, e2 = {by:x[1], r:x[2], n:x[3], c:+x[4] || 0, at:x[5]};
+      (resBy[id] = resBy[id] || {})[x[1]] = e2;
+      if (x[1] === session.name) myRes[id] = e2;
+      if (e2.r || e2.n) lastRes[id] = e2;
+      rev = '';
+      toast('已修改 ' + r.n + ' 的撥打紀錄');
+      buildFilters(); applyFilters(); renderAll();
+      reload({quiet:true});
+    }, function(err){ toast(err.msg, 5000); })
+    .then(function(){ document.body.classList.remove('busy'); });
   });
 }
 
